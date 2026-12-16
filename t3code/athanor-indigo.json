@@ -1,0 +1,10 @@
+{
+  "name": "Athanor Indigo",
+  "appearance": "dark",
+  "colors": {
+    "focus": "#b2c2f0"
+  },
+  "css": "a[aria-label=\"T3 Code home\"]{width:28px!important;height:28px!important;background:var(--theme-background-image) center/contain no-repeat!important}a[aria-label=\"T3 Code home\"]>span{visibility:hidden}@media (prefers-reduced-motion:reduce){a[aria-label=\"T3 Code home\"]{background-image:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%20fill%3D%27none%27%20stroke%3D%27%23b2c2f0%27%20stroke-width%3D%273.4%27%3E%3Ccircle%20cx%3D%2750.00%27%20cy%3D%2750.00%27%20r%3D%2723%27/%3E%3Ccircle%20cx%3D%2750.00%27%20cy%3D%2727.00%27%20r%3D%2723%27/%3E%3Ccircle%20cx%3D%2769.92%27%20cy%3D%2738.50%27%20r%3D%2723%27/%3E%3Ccircle%20cx%3D%2769.92%27%20cy%3D%2761.50%27%20r%3D%2723%27/%3E%3Ccircle%20cx%3D%2750.00%27%20cy%3D%2773.00%27%20r%3D%2723%27/%3E%3Ccircle%20cx%3D%2730.08%27%20cy%3D%2761.50%27%20r%3D%2723%27/%3E%3Ccircle%20cx%3D%2730.08%27%20cy%3D%2738.50%27%20r%3D%2723%27/%3E%3Ccircle%20cx%3D%2750.00%27%20cy%3D%2750.00%27%20r%3D%2746%27/%3E%3C/svg%3E\")!important}}:root:not(.dark) a[aria-label=\"T3 Code home\"]{filter:brightness(.68) saturate(1.3)}",
+  "canvas": "#12141f",
+  "accent": "#b2c2f0"
+}

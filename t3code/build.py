@@ -8,7 +8,18 @@ import json,os,math,zlib,struct,urllib.parse
 HERE=os.path.dirname(os.path.abspath(__file__))
 N=56; K=N/100; HW=3.2*K/2
 DRAW,HOLD,FADE,REST,FPS=56,90,8,6,4
-GOLD=(217,181,102); WHITE=(255,242,207)
+# One theme for each ink: id, name, line, centre dot, canvas, accent.
+# The first keeps T3 Code's own dark colours. The rest follow Shared/Core/Palette.swift,
+# with the canvas lifted so the tint shows in the sidebar.
+INKS=[
+ ('athanor','Athanor','#d9b566','#fff2cf',None,None),
+ ('athanor-bone','Athanor Bone','#eee9de','#fffcf4','#141416','#eee9de'),
+ ('athanor-gold-leaf','Athanor Gold Leaf','#e2be7a','#ffe2a0','#19150f','#e2be7a'),
+ ('athanor-verdigris','Athanor Verdigris','#9ed8cd','#d6f5e8','#0e1919','#9ed8cd'),
+ ('athanor-indigo','Athanor Indigo','#b2c2f0','#e2e8ff','#12141f','#b2c2f0'),
+ ('athanor-ember','Athanor Ember','#e8a884','#ffd6b2','#1c1210','#e8a884'),
+]
+rgb=lambda h:tuple(int(h[i:i+2],16) for i in (1,3,5))
 def pt(a,r): return (50+r*math.cos(math.radians(a)), 50+r*math.sin(math.radians(a)))
 def circle(c,r,a=-90): return [(c[0]+r*math.cos(math.radians(a+i*3)), c[1]+r*math.sin(math.radians(a+i*3))) for i in range(121)]
 def poly(*p): return list(p)+[p[0]]
@@ -106,24 +117,13 @@ def faded(img,m):
     b=bytearray(img)
     b[3::4]=bytes(int(v*m) for v in img[3::4])
     return bytes(b)
+import random
 timeline=[]
 def show(img,num,den=1): timeline.append([img,num,den])
 def hold_fade(img):
     show(img,HOLD)
     for k in range(1,FADE*4+1): show(faded(img,1-k/(FADE*4+1)),1,4)
     show(bytes(N*N*4),REST)
-drawn=[list(drawing(*g)) for g in GLYPHS]
-import random
-rng=random.Random(72); order=[]
-while len(order)<3*len(drawn):
-    r=rng.sample(range(len(drawn)),len(drawn))
-    if order and r[0]==order[-1] or len(order)==2*len(drawn) and r[-1]==order[0]: continue
-    order+=r
-hold_fade(drawn[order[0]][-1])
-for g in order[1:]:
-    for img in drawn[g]: show(img,1,FPS)
-    hold_fade(drawn[g][-1])
-for img in drawn[order[0]]: show(img,1,FPS)
 def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
 def rect(prev,cur):
     rows=[y for y in range(N) if prev[y*N*4:(y+1)*N*4]!=cur[y*N*4:(y+1)*N*4]]
@@ -134,27 +134,45 @@ def rect(prev,cur):
             i=(y*N+x)*4
             if prev[i:i+4]!=cur[i:i+4]: x0=min(x0,x); x1=max(x1,x+1)
     return x0,rows[0],x1-x0,rows[-1]+1-rows[0]
-merged=[]
-for img,n,d in timeline:
-    if merged and merged[-1][0]==img and merged[-1][2]==d: merged[-1][1]+=n
-    else: merged.append([img,n,d])
-out=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',N,N,8,6,0,0,0))+chunk(b'acTL',struct.pack('>II',len(merged),0))
-seq=0; prev=None
-for j,(img,n,d) in enumerate(merged):
-    x,y,w,h=(0,0,N,N) if j==0 else rect(prev,img)
-    raw=b''.join(b'\0'+img[((y+r)*N+x)*4:((y+r)*N+x+w)*4] for r in range(h))
-    out+=chunk(b'fcTL',struct.pack('>IIIIIHHBB',seq,w,h,x,y,n,d,0,0)); seq+=1
-    z=zlib.compress(raw,9)
-    if j==0: out+=chunk(b'IDAT',z)
-    else: out+=chunk(b'fdAT',struct.pack('>I',seq)+z); seq+=1
-    prev=img
-out+=chunk(b'IEND',b'')
-open(os.path.join(HERE,'athanor.png'),'wb').write(out)
-still="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='#d9b566' stroke-width='3.4'>"+''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in [(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)])+'</svg>'
-A='a[aria-label="T3 Code home"]'
-css=(f'{A}{{width:28px!important;height:28px!important;background:var(--theme-background-image) center/contain no-repeat!important}}{A}>span{{visibility:hidden}}'
- f'@media (prefers-reduced-motion:reduce){{{A}{{background-image:url("data:image/svg+xml,{urllib.parse.quote(still)}")!important}}}}'
- f':root:not(.dark) {A}{{filter:brightness(.68) saturate(1.3)}}')
-th={'name':'Athanor','appearance':'dark','colors':{'focus':'#d9b566'},'css':css}
-with open(os.path.join(HERE,'athanor.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
-print(len(merged),'frames',len(out),'bytes',sum(n/d for _,n,d in merged),'s')
+def build(ident,name,line,dot,canvas,accent):
+    global GOLD,WHITE
+    GOLD,WHITE=rgb(line),rgb(dot)
+    timeline.clear()
+    drawn=[list(drawing(*g)) for g in GLYPHS]
+    rng=random.Random(72); order=[]
+    while len(order)<3*len(drawn):
+        r=rng.sample(range(len(drawn)),len(drawn))
+        if order and r[0]==order[-1] or len(order)==2*len(drawn) and r[-1]==order[0]: continue
+        order+=r
+    hold_fade(drawn[order[0]][-1])
+    for g in order[1:]:
+        for img in drawn[g]: show(img,1,FPS)
+        hold_fade(drawn[g][-1])
+    for img in drawn[order[0]]: show(img,1,FPS)
+    merged=[]
+    for img,n,d in timeline:
+        if merged and merged[-1][0]==img and merged[-1][2]==d: merged[-1][1]+=n
+        else: merged.append([img,n,d])
+    out=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',N,N,8,6,0,0,0))+chunk(b'acTL',struct.pack('>II',len(merged),0))
+    seq=0; prev=None
+    for j,(img,n,d) in enumerate(merged):
+        x,y,w,h=(0,0,N,N) if j==0 else rect(prev,img)
+        raw=b''.join(b'\0'+img[((y+r)*N+x)*4:((y+r)*N+x+w)*4] for r in range(h))
+        out+=chunk(b'fcTL',struct.pack('>IIIIIHHBB',seq,w,h,x,y,n,d,0,0)); seq+=1
+        z=zlib.compress(raw,9)
+        if j==0: out+=chunk(b'IDAT',z)
+        else: out+=chunk(b'fdAT',struct.pack('>I',seq)+z); seq+=1
+        prev=img
+    out+=chunk(b'IEND',b'')
+    open(os.path.join(HERE,ident+'.png'),'wb').write(out)
+    still="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='"+line+"' stroke-width='3.4'>"+''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in [(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)])+'</svg>'
+    A='a[aria-label="T3 Code home"]'
+    css=(f'{A}{{width:28px!important;height:28px!important;background:var(--theme-background-image) center/contain no-repeat!important}}{A}>span{{visibility:hidden}}'
+     f'@media (prefers-reduced-motion:reduce){{{A}{{background-image:url("data:image/svg+xml,{urllib.parse.quote(still)}")!important}}}}'
+     f':root:not(.dark) {A}{{filter:brightness(.68) saturate(1.3)}}')
+    th={'name':name,'appearance':'dark','colors':{'focus':line},'css':css}
+    if canvas: th.update(canvas=canvas,accent=accent)
+    with open(os.path.join(HERE,ident+'.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
+    print(ident,len(merged),'frames',len(out),'bytes',sum(n/d for _,n,d in merged),'s')
+
+for ink in INKS: build(*ink)
