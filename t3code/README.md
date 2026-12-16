@@ -1,0 +1,27 @@
+# Athanor for T3 Code
+
+A small figure draws itself in the top left corner of
+[T3 Code](https://github.com/pingdotgg/t3code), where the logo sits. There are
+twelve figures. Each takes about a minute to draw, stays for a minute and a half,
+then fades. They run in three shuffled rounds, so the loop repeats after 96
+minutes.
+
+## Install
+
+From this folder:
+
+```bash
+mkdir -p ~/.t3/userdata/themes
+cp athanor.json athanor.png ~/.t3/userdata/themes/
+```
+
+Then pick Athanor in T3 Code under Settings, Appearance.
+
+It works in the desktop and web apps, not on mobile. The theme finds the logo by
+its label, "T3 Code home", so a T3 Code update can break it. With reduce motion
+turned on you get a still seed of life. The theme also makes focus rings gold,
+because a T3 Code theme has to set at least one colour.
+
+## Change the figures
+
+Edit `build.py` and run `python3 build.py`. It needs nothing beyond Python.

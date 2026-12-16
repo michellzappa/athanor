@@ -4,8 +4,8 @@
 
 [![Build](https://github.com/michellzappa/athanor/actions/workflows/build.yml/badge.svg)](https://github.com/michellzappa/athanor/actions/workflows/build.yml)
 
-Generative sacred geometry, in ink on black. A figure draws itself the way it
-would be built with compass and straightedge, rests, dissolves, and another one
+Generative sacred geometry, in ink on black. A figure draws itself stroke by
+stroke, as you would construct it by hand, rests, dissolves, and another one
 begins.
 
 A macOS screen saver, an Apple TV app, and an iPhone wallpaper generator, all
@@ -70,6 +70,10 @@ everything else there.
 The app itself renders a figure at your device's exact pixel size and saves it
 to Photos. iOS does not let an app set a wallpaper on your behalf, so the last
 step is yours: Photos, share, Use as Wallpaper.
+
+## T3 Code
+
+A small version draws itself in the corner of T3 Code. See [t3code](t3code/).
 
 ## Adding a figure
 
