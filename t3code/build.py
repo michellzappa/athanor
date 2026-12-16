@@ -176,7 +176,7 @@ def build(ident,name,line,dot,canvas,accent):
     open(os.path.join(HERE,ident+'.png'),'wb').write(out)
     still=[(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)]
     css=style('var(--theme-background-image)',line,''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in still))
-    th={'name':name,'appearance':'dark','colors':{'focus':line},'css':css}
+    th={'version':1,'name':name,'appearance':'dark','colors':{'focus':line},'css':css}
     if canvas: th.update(canvas=canvas,accent=accent)
     with open(os.path.join(HERE,ident+'.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
     print(ident,frames,'frames',len(out),'bytes',sum(n/d for _,n,d in timeline),'s')
