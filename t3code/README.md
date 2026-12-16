@@ -28,6 +28,16 @@ its label, "T3 Code home", so a T3 Code update can break it. With reduce motion
 turned on you get a still seed of life. Each theme also colours the focus rings,
 because a T3 Code theme has to set at least one colour.
 
+## One card with every colour
+
+T3 Code can group themes into one card with a dot for each colour, but only
+themes that you import. In Settings, Appearance, choose to import a theme and
+select every file in `collection/`.
+
+An imported theme cannot have an image beside it, so the animation sits inside
+the file. There is room for one figure in each colour: the twelve-figure loop
+stays with the copied themes above.
+
 ## Change the figures
 
 Edit `build.py` and run `python3 build.py`. It needs nothing beyond Python. Add
