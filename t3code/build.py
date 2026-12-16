@@ -4,7 +4,7 @@
 Standard library only. Run it from anywhere; it writes next to itself.
 The glyphs are drawn here, not by the app's geometry core in Shared/.
 """
-import json,os,math,zlib,struct,urllib.parse
+import base64,json,os,math,zlib,struct,urllib.parse
 HERE=os.path.dirname(os.path.abspath(__file__))
 N=56; K=N/100; HW=3.2*K/2
 DRAW,HOLD,FADE,REST,FPS=56,90,8,6,4
@@ -134,21 +134,7 @@ def rect(prev,cur):
             i=(y*N+x)*4
             if prev[i:i+4]!=cur[i:i+4]: x0=min(x0,x); x1=max(x1,x+1)
     return x0,rows[0],x1-x0,rows[-1]+1-rows[0]
-def build(ident,name,line,dot,canvas,accent):
-    global GOLD,WHITE
-    GOLD,WHITE=rgb(line),rgb(dot)
-    timeline.clear()
-    drawn=[list(drawing(*g)) for g in GLYPHS]
-    rng=random.Random(72); order=[]
-    while len(order)<3*len(drawn):
-        r=rng.sample(range(len(drawn)),len(drawn))
-        if order and r[0]==order[-1] or len(order)==2*len(drawn) and r[-1]==order[0]: continue
-        order+=r
-    hold_fade(drawn[order[0]][-1])
-    for g in order[1:]:
-        for img in drawn[g]: show(img,1,FPS)
-        hold_fade(drawn[g][-1])
-    for img in drawn[order[0]]: show(img,1,FPS)
+def encode():
     merged=[]
     for img,n,d in timeline:
         if merged and merged[-1][0]==img and merged[-1][2]==d: merged[-1][1]+=n
@@ -164,15 +150,58 @@ def build(ident,name,line,dot,canvas,accent):
         else: out+=chunk(b'fdAT',struct.pack('>I',seq)+z); seq+=1
         prev=img
     out+=chunk(b'IEND',b'')
-    open(os.path.join(HERE,ident+'.png'),'wb').write(out)
-    still="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='"+line+"' stroke-width='3.4'>"+''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in [(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)])+'</svg>'
+    return out,len(merged)
+def style(image,line,shapes):
+    still="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='"+line+"' stroke-width='3.4'>"+shapes+'</svg>'
     A='a[aria-label="T3 Code home"]'
-    css=(f'{A}{{width:28px!important;height:28px!important;background:var(--theme-background-image) center/contain no-repeat!important}}{A}>span{{visibility:hidden}}'
+    return (f'{A}{{width:28px!important;height:28px!important;background:{image} center/contain no-repeat!important}}{A}>span{{visibility:hidden}}'
      f'@media (prefers-reduced-motion:reduce){{{A}{{background-image:url("data:image/svg+xml,{urllib.parse.quote(still)}")!important}}}}'
      f':root:not(.dark) {A}{{filter:brightness(.68) saturate(1.3)}}')
+def build(ident,name,line,dot,canvas,accent):
+    global GOLD,WHITE
+    GOLD,WHITE=rgb(line),rgb(dot)
+    timeline.clear()
+    drawn=[list(drawing(*g)) for g in GLYPHS]
+    rng=random.Random(72); order=[]
+    while len(order)<3*len(drawn):
+        r=rng.sample(range(len(drawn)),len(drawn))
+        if order and r[0]==order[-1] or len(order)==2*len(drawn) and r[-1]==order[0]: continue
+        order+=r
+    hold_fade(drawn[order[0]][-1])
+    for g in order[1:]:
+        for img in drawn[g]: show(img,1,FPS)
+        hold_fade(drawn[g][-1])
+    for img in drawn[order[0]]: show(img,1,FPS)
+    out,frames=encode()
+    open(os.path.join(HERE,ident+'.png'),'wb').write(out)
+    still=[(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)]
+    css=style('var(--theme-background-image)',line,''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in still))
     th={'name':name,'appearance':'dark','colors':{'focus':line},'css':css}
     if canvas: th.update(canvas=canvas,accent=accent)
     with open(os.path.join(HERE,ident+'.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
-    print(ident,len(merged),'frames',len(out),'bytes',sum(n/d for _,n,d in merged),'s')
+    print(ident,frames,'frames',len(out),'bytes',sum(n/d for _,n,d in timeline),'s')
 
 for ink in INKS: build(*ink)
+
+# The same colours as one collection: a single card in Settings, Appearance with a
+# dot for each. T3 Code only groups themes that you import, and an imported theme
+# cannot have an image beside it, so the animation sits in the CSS. That holds
+# 100,000 characters, which is room for one figure in each colour.
+FIGURE={'athanor':('Dusk',0),'athanor-bone':('Bone',4),'athanor-gold-leaf':('Gold Leaf',11),
+        'athanor-verdigris':('Verdigris',3),'athanor-indigo':('Indigo',5),'athanor-ember':('Ember',6)}
+os.makedirs(os.path.join(HERE,'collection'),exist_ok=True)
+for ident,_,line,dot,canvas,accent in INKS:
+    label,g=FIGURE[ident]; GOLD,WHITE=rgb(line),rgb(dot)
+    timeline.clear()
+    for img in drawing(*GLYPHS[g]): show(img,1,FPS)
+    hold_fade(img)
+    out,frames=encode()
+    shapes=''.join("<path d='M"+'L'.join(f'{x:.1f} {y:.1f}' for x,y in stroke)+"'/>" for stroke in GLYPHS[g][0])
+    css=style('url("data:image/png;base64,'+base64.b64encode(out).decode()+'")',line,shapes)
+    assert len(css)<=100000,(ident,len(css))
+    slug='athanor-set-'+label.lower().replace(' ','-')
+    th={'version':1,'id':slug,'name':'Athanor '+label,'appearance':'dark','collection':{'id':'athanor','label':'Athanor'},
+        'colors':{'focus':line},'css':css}
+    if canvas: th.update(canvas=canvas,accent=accent)
+    with open(os.path.join(HERE,'collection',slug+'.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
+    print(slug,len(css),'characters of CSS')
