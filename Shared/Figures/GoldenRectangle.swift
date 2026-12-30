@@ -68,7 +68,7 @@ enum GoldenRectangle {
             let from = CGFloat.pi - CGFloat(i) * .pi / 2
             let arc = DrawingBuilder.arcPoints(centre: centre, radius: s,
                                                from: from, to: from - .pi / 2, minSamples: 32)
-            b.add(arc.map(place), .primary)
+            b.add(arc.map(place), .primary, pivot: place(centre))
             if i == 0 { spiralStart = place(arc[0]) }
             b.advance()
         }

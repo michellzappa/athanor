@@ -60,6 +60,8 @@ struct Stroke {
     let weight: CGFloat
     /// Position on the palette ramp, 0 faintest to 1 brightest.
     let tone: CGFloat
+    /// Where the compass stands for an arc or circle; nil for anything else.
+    let pivot: CGPoint?
     /// Cumulative arc length at each point; last element is the total.
     let cumulative: [CGFloat]
 
@@ -71,8 +73,9 @@ struct Stroke {
     var glow: CGFloat { role.glow * (0.45 + 0.75 * clamp(tone, 0, 1)) }
 
     init(points: [CGPoint], role: StrokeRole, group: Int,
-         weight: CGFloat = 1, tone: CGFloat? = nil) {
+         weight: CGFloat = 1, tone: CGFloat? = nil, pivot: CGPoint? = nil) {
         self.points = points
+        self.pivot = pivot
         self.role = role
         self.group = group
         self.weight = weight
@@ -127,10 +130,11 @@ final class DrawingBuilder {
 
     @discardableResult
     func add(_ points: [CGPoint], _ role: StrokeRole = .primary, weight: CGFloat = 1,
-             tone: CGFloat? = nil, group override: Int? = nil) -> DrawingBuilder {
+             tone: CGFloat? = nil, group override: Int? = nil,
+             pivot: CGPoint? = nil) -> DrawingBuilder {
         guard points.count > 1 else { return self }
         strokes.append(Stroke(points: points, role: role, group: override ?? group,
-                              weight: weight, tone: tone))
+                              weight: weight, tone: tone, pivot: pivot))
         return self
     }
 
@@ -143,7 +147,7 @@ final class DrawingBuilder {
              _ role: StrokeRole = .primary, weight: CGFloat = 1,
              tone: CGFloat? = nil, group override: Int? = nil) {
         add(Self.arcPoints(centre: centre, radius: radius, from: from, to: to),
-            role, weight: weight, tone: tone, group: override)
+            role, weight: weight, tone: tone, group: override, pivot: centre)
     }
 
     /// With no explicit `phase` the pen starts where the circle faces the
@@ -156,7 +160,7 @@ final class DrawingBuilder {
         let start = phase ?? Self.startAngle(for: centre)
         add(Self.arcPoints(centre: centre, radius: radius,
                            from: start, to: start + (clockwise ? -tau : tau)),
-            role, weight: weight, tone: tone, group: override)
+            role, weight: weight, tone: tone, group: override, pivot: centre)
     }
 
     func polygon(centre: CGPoint = .zero, radius: CGFloat, sides: Int, rotation: CGFloat = 0,

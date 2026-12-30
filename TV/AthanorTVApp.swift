@@ -12,7 +12,7 @@ struct AthanorTVApp: App {
     }
 }
 
-/// Full-screen figures, and that is the whole app. Select or play/pause on the
+/// Full-screen figures, drawn slowly, and that is the whole app. Select or play/pause on the
 /// remote abandons the current figure and starts the next one.
 struct TVRootView: View {
     @State private var host = FigureHost()
@@ -33,7 +33,7 @@ struct TVRootView: View {
 
 final class FigureHost {
     fileprivate let view = AnimatedFigureView(
-        director: Director(settings: { SettingsStore.shared.snapshot })
+        director: Director(tempo: .slow, settings: { SettingsStore.shared.snapshot })
     )
 
     func skip() { view.skip() }

@@ -110,6 +110,46 @@ final class InkRenderer {
         ctx.restoreGState()
     }
 
+    /// The tool behind a stroke in progress: the compass leg from its pivot to the
+    /// pen, or the straightedge the pen runs along, out past the figure's edge.
+    /// Freehand curves have neither. Drawn live, never baked.
+    func drawTool(_ stroke: Stroke, fraction: CGFloat, in ctx: CGContext,
+                  palette: Palette, weight: CGFloat, alpha: CGFloat) {
+        guard stroke.role != .mark, fraction > 0, fraction < 1 else { return }
+        let pts = stroke.prefix(fraction: fraction)
+        guard pts.count > 1, let tip = pts.last else { return }
+        // Set down and lifted gently at either end of the stroke.
+        let a = alpha * smoothstep(fraction / 0.06) * smoothstep((1 - fraction) / 0.06)
+        guard a > 0.004 else { return }
+        let w = baseWidth * 0.6 * weight
+
+        ctx.saveGState()
+        ctx.setBlendMode(.plusLighter)
+        ctx.setLineCap(.round)
+        ctx.setLineWidth(w)
+        ctx.setStrokeColor(palette.primary.copy(alpha: a) ?? palette.primary)
+        if let pivot = stroke.pivot {
+            let p = map(pivot)
+            ctx.move(to: p)
+            ctx.addLine(to: map(tip))
+            ctx.strokePath()
+            ctx.setFillColor(palette.accent.copy(alpha: min(1, a * 2.5)) ?? palette.accent)
+            ctx.fillEllipse(in: CGRect(x: p.x - w * 2.2, y: p.y - w * 2.2, width: w * 4.4, height: w * 4.4))
+        } else {
+            let from = stroke.points[pts.count - 2], to = stroke.points[pts.count - 1]
+            let span = to.distance(to: from)
+            // Sampled curves have short segments; only a real edge gets a ruler.
+            if span > 0.12 {
+                let reach = max(size.width, size.height) / max(unitScale, 1)
+                let run = (to - from) * (reach / span)
+                ctx.move(to: map(from - run))
+                ctx.addLine(to: map(to + run))
+                ctx.strokePath()
+            }
+        }
+        ctx.restoreGState()
+    }
+
     /// Every visible stroke goes through here: a wide dim pass, a mid pass, then
     /// the core line, all additive so crossings bloom where the ink overlaps.
     private func render(_ points: [CGPoint], in ctx: CGContext, colour: CGColor,
