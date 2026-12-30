@@ -14,13 +14,15 @@ final class Director {
         var drifts = true
         /// Show the compass and straightedge while they work.
         var showsTools = false
+        /// Multiplies the line weight, for a screen across the room.
+        var ink: CGFloat = 1
 
         static let standard = Tempo(construct: 42, hold: 9, dissolve: 4)
         /// For thumbnails and previews.
         static let preview = Tempo(construct: 14, hold: 3, dissolve: 1.5)
         /// For a screen you live with: seven minutes to draw, three to rest.
         static let slow = Tempo(construct: 420, hold: 180, dissolve: 20,
-                                drifts: false, showsTools: true)
+                                drifts: false, showsTools: true, ink: 1.6)
     }
 
     private enum Phase { case constructing, holding, dissolving }
@@ -38,6 +40,7 @@ final class Director {
     private var rng: SeededRandom
 
     private var settings: RenderSettings = .default
+    private var lineWeight: CGFloat { settings.lineWeight * tempo.ink }
     private var items: [Item] = []
     private var totalUnits: CGFloat = 1
     private var palette: Palette = .bone
@@ -143,7 +146,7 @@ final class Director {
         renderer.clearCanvas()
         for i in items.indices where items[i].committed {
             renderer.commit(items[i].stroke, palette: palette,
-                            weight: settings.lineWeight, glow: settings.glow)
+                            weight: lineWeight, glow: settings.glow)
         }
     }
 
@@ -193,7 +196,7 @@ final class Director {
             let s = items[i].stroke
             if (pos - items[i].start) * s.role.drawSpeed >= s.length {
                 renderer.commit(s, palette: palette,
-                                weight: settings.lineWeight, glow: settings.glow)
+                                weight: lineWeight, glow: settings.glow)
                 items[i].committed = true
             }
         }
@@ -226,7 +229,7 @@ final class Director {
             for item in live {
                 let advance = (pos - item.start) * item.stroke.role.drawSpeed
                 renderer.drawTool(item.stroke, fraction: advance / max(item.stroke.length, 0.0001),
-                                  in: ctx, palette: palette, weight: settings.lineWeight, alpha: toolAlpha)
+                                  in: ctx, palette: palette, weight: lineWeight, alpha: toolAlpha)
             }
         }
 
@@ -235,7 +238,7 @@ final class Director {
             let advance = (pos - item.start) * s.role.drawSpeed
             guard advance > 0 else { continue }
             renderer.drawLive(s, fraction: advance / max(s.length, 0.0001), in: ctx,
-                              palette: palette, weight: settings.lineWeight, glow: settings.glow)
+                              palette: palette, weight: lineWeight, glow: settings.glow)
         }
         ctx.restoreGState()
     }
