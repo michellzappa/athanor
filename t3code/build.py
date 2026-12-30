@@ -81,11 +81,12 @@ def pieces(strokes):
     for s in strokes:
         for a,b in zip(s,s[1:]):
             yield a,b,math.dist(a,b)
-def style(image,line,shapes):
+def style(image,line,shapes,light):
     still="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='"+line+"' stroke-width='3.4'>"+shapes+'</svg>'
     A='a[aria-label="T3 Code home"]'
     return (f'{A}{{width:28px!important;height:28px!important;background:{image} center/contain no-repeat!important}}{A}>span{{visibility:hidden}}'
-     f'@media (prefers-reduced-motion:reduce){{{A}{{background-image:url("data:image/svg+xml,{urllib.parse.quote(still)}")!important}}}}')
+     f'@media (prefers-reduced-motion:reduce){{{A}{{background-image:url("data:image/svg+xml,{urllib.parse.quote(still)}")!important}}}}'
+     f':root:not(.dark) {A}{{filter:{light}}}')
 STILL=''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in
     [(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)])
 def vector(line,dot):
@@ -119,7 +120,7 @@ def vector(line,dot):
     return 'url("data:image/svg+xml,'+urllib.parse.quote(out,safe=" ='/:;,.-()@")+'")'
 
 with open(os.path.join(HERE,'palette.json')) as f: P=json.load(f)
-css=style(vector(P['line'],P['dot']),P['line'],STILL)
+css=style(vector(P['line'],P['dot']),P['line'],STILL,P['lightFilter'])
 assert len(css)<=100000,len(css)   # T3 Code's limit
 theme={'version':1,'name':'Athanor','appearance':'dark','colors':P['dark'],'variants':{'light':P['light']},'css':css}
 with open(os.path.join(HERE,'athanor.json'),'w') as f: json.dump(theme,f,indent=2); f.write('\n')
