@@ -38,10 +38,18 @@ final class ConfigureSheetController: NSObject {
             stack.addArrangedSubview(separator())
             stack.addArrangedSubview(title(entry.collection.title.uppercased(), size: 10,
                                            bold: true, dim: true))
-            for kind in entry.kinds {
+            let boxes = entry.kinds.map { kind -> NSButton in
                 let box = NSButton(checkboxWithTitle: kind.title, target: nil, action: nil)
                 figureBoxes[kind.id] = box
-                stack.addArrangedSubview(box)
+                box.widthAnchor.constraint(equalToConstant: 180).isActive = true
+                return box
+            }
+            // Two to a row, so the sheet stays short as the catalog grows.
+            for start in stride(from: 0, to: boxes.count, by: 2) {
+                let pair = NSStackView(views: Array(boxes[start..<min(start + 2, boxes.count)]))
+                pair.orientation = .horizontal
+                pair.spacing = 12
+                stack.addArrangedSubview(pair)
             }
         }
 
@@ -78,7 +86,7 @@ final class ConfigureSheetController: NSObject {
         stack.addArrangedSubview(separator())
         stack.addArrangedSubview(buttons)
 
-        let content = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 640))
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 560))
         content.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 22),

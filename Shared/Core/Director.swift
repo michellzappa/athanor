@@ -16,13 +16,16 @@ final class Director {
         var showsTools = false
         /// Multiplies the line weight, for a screen across the room.
         var ink: CGFloat = 1
+        /// 1 is full brightness. Lower calms the glow, the brightest inks and,
+        /// most of all, the dots, which glare on a large screen.
+        var shine: CGFloat = 1
 
         static let standard = Tempo(construct: 42, hold: 9, dissolve: 4)
         /// For thumbnails and previews.
         static let preview = Tempo(construct: 14, hold: 3, dissolve: 1.5)
         /// For a screen you live with: seven minutes to draw, three to rest.
         static let slow = Tempo(construct: 420, hold: 180, dissolve: 20,
-                                drifts: false, showsTools: true, ink: 1.6)
+                                drifts: false, showsTools: true, ink: 1.6, shine: 0.55)
     }
 
     private enum Phase { case constructing, holding, dissolving }
@@ -41,6 +44,7 @@ final class Director {
 
     private var settings: RenderSettings = .default
     private var lineWeight: CGFloat { settings.lineWeight * tempo.ink }
+    private var glow: CGFloat { settings.glow * tempo.shine }
     private var items: [Item] = []
     private var totalUnits: CGFloat = 1
     private var palette: Palette = .bone
@@ -102,11 +106,12 @@ final class Director {
         lastFigureID = kind.id
         currentTitle = kind.title
 
-        palette = settings.palette(using: &rng)
+        palette = settings.palette(using: &rng).calmed(to: tempo.shine)
         var drawing = kind.build(&rng)
         if !settings.showConstruction {
             drawing.strokes.removeAll { $0.role == .construction }
         }
+        drawing.strokes = drawing.strokes.map { $0.role == .mark ? $0.calmed(to: tempo.shine) : $0 }
         rotationRate = tempo.drifts ? drawing.rotationRate : 0
 
         buildTimeline(drawing)
@@ -146,7 +151,7 @@ final class Director {
         renderer.clearCanvas()
         for i in items.indices where items[i].committed {
             renderer.commit(items[i].stroke, palette: palette,
-                            weight: lineWeight, glow: settings.glow)
+                            weight: lineWeight, glow: glow)
         }
     }
 
@@ -196,7 +201,7 @@ final class Director {
             let s = items[i].stroke
             if (pos - items[i].start) * s.role.drawSpeed >= s.length {
                 renderer.commit(s, palette: palette,
-                                weight: lineWeight, glow: settings.glow)
+                                weight: lineWeight, glow: glow)
                 items[i].committed = true
             }
         }
@@ -238,7 +243,7 @@ final class Director {
             let advance = (pos - item.start) * s.role.drawSpeed
             guard advance > 0 else { continue }
             renderer.drawLive(s, fraction: advance / max(s.length, 0.0001), in: ctx,
-                              palette: palette, weight: lineWeight, glow: settings.glow)
+                              palette: palette, weight: lineWeight, glow: glow)
         }
         ctx.restoreGState()
     }

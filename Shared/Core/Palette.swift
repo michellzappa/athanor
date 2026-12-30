@@ -65,6 +65,16 @@ struct Palette {
             : Palette.blend(primary, accent, (t - 0.5) * 2)
     }
 
+    /// Pulls the accent back towards the primary ink and both towards the
+    /// ground. The faint construction ink stays as it is.
+    func calmed(to shine: CGFloat) -> Palette {
+        guard shine < 1 else { return self }
+        let less = 1 - shine
+        let dim = { (c: CGColor) in Palette.blend(c, background, less * 0.5) }
+        return Palette(id: id, title: title, background: background, construction: construction,
+                       primary: dim(primary), accent: dim(Palette.blend(accent, primary, less)))
+    }
+
     static func blend(_ a: CGColor, _ b: CGColor, _ t: CGFloat) -> CGColor {
         guard let ca = a.components, let cb = b.components, ca.count >= 3, cb.count >= 3 else {
             return t < 0.5 ? a : b

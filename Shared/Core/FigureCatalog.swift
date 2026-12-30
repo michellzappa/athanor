@@ -37,6 +37,10 @@ enum FigureCatalog {
         TreeOfLife.kind,
         GoldenRectangle.kind,
         Phyllotaxis.kind,
+        FruitOfLife.kind,
+        RoseWindow.kind,
+        StarTiling.kind,
+        CelticKnot.kind,
     ]
 
     static var allIDs: Set<String> { Set(all.map(\.id)) }

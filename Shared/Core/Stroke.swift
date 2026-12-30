@@ -90,6 +90,13 @@ struct Stroke {
         cumulative = acc
     }
 
+    /// The same stroke in thinner, quieter ink.
+    func calmed(to shine: CGFloat) -> Stroke {
+        guard shine < 1 else { return self }
+        return Stroke(points: points, role: role, group: group,
+                      weight: weight * shine, tone: tone * shine, pivot: pivot)
+    }
+
     /// The leading portion of the stroke, with the final point interpolated so
     /// the tip advances smoothly instead of snapping between samples.
     func prefix(fraction: CGFloat) -> [CGPoint] {

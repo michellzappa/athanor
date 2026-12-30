@@ -53,6 +53,9 @@ its tools show. The saver uses `.standard`, its preview `.preview`, the Apple TV
 straightedge comes from any edge longer than 0.12. An arc passed to `add` as raw
 points gets no compass unless you pass `pivot:`.
 
+`shine` below 1 calms the ink for a large screen: less glow, softer bright inks,
+and dots that are thinner and dimmer than the lines. Only `.slow` uses it.
+
 ## Adding a figure
 
 1. Write `Shared/Figures/YourFigure.swift` exposing a `static let kind:
@@ -61,8 +64,13 @@ points gets no compass unless you pass `pivot:`.
 
 That is all. The macOS options sheet builds its checkbox list from the catalog,
 grouped by `FigureCollection`, and the iOS picker reads the same list. Empty
-collections are skipped, so `.solids`, `.tilings`, and `.curves` stay invisible
-until something lands in them.
+collections are skipped, so `.solids` and `.curves` stay invisible until
+something lands in them. `SettingsStore` turns a new figure on for anyone who had
+every figure on when they last saved.
+
+The blog post's player is a TypeScript port of these figures
+(`app/components/athanor` in michellzappa.com). Port a new figure there too, with
+the random draws in the same order.
 
 ## The widget
 
@@ -153,4 +161,4 @@ catalogs; change the generator and re-run it.
   construction (the nine triangles must meet at exact triple points), not a
   formula, and an approximation reads as wrong to anyone who knows the figure.
   `Yantra` is a generative stand-in built from exactly constructible layers.
-- The `.solids`, `.tilings` and `.curves` collections are declared and empty.
+- The `.solids` and `.curves` collections are declared and empty.
