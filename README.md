@@ -13,7 +13,7 @@ three built from one shared geometry core.
 
 ## Figures
 
-Eight so far, each generated from a seed rather than replayed from a preset.
+Each is generated from a seed rather than replayed from a preset.
 Ring counts, step numbers, petal counts, drawing order, palette and pacing all
 come from the seed, so a figure you liked is not coming back exactly.
 
@@ -27,6 +27,10 @@ come from the seed, so a figure you liked is not coming back exactly.
 | Tree of Life     | the Kircher arrangement, with or without its cut circles    |
 | Golden section   | depth of the subdivision, and which way the spiral turns    |
 | Phyllotaxis      | seed count, and which Fibonacci arms get traced             |
+| Fruit of Life    | orientation, and one rim or two                             |
+| Rose window      | 8 to 16 roundels, their foils, the lights and the hub       |
+| Star tiling      | which of three tilings, its scale, and the angle of the star |
+| Celtic knot      | three to five points, with or without a ring, or a garland  |
 
 Five inks, all of them near-black grounds: Bone, Gold Leaf, Verdigris, Indigo,
 Ember.

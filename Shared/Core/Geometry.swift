@@ -111,4 +111,33 @@ enum Geo {
         if !current.isEmpty { runs.append(current) }
         return runs.filter { $0.count > 1 }
     }
+
+    /// The same for a path of long straight edges, cut exactly where each edge
+    /// meets the circle rather than at the nearest sample.
+    static func clipEdges(_ points: [CGPoint], toRadius r: CGFloat) -> [[CGPoint]] {
+        guard points.count > 1 else { return [] }
+        var runs: [[CGPoint]] = []
+        var current: [CGPoint] = []
+        for i in 1..<points.count {
+            let a = points[i - 1], d = points[i] - a
+            let qa = d.x * d.x + d.y * d.y
+            let qb = a.x * d.x + a.y * d.y
+            let disc = qb * qb - qa * (a.x * a.x + a.y * a.y - r * r)
+            guard qa > 1e-12, disc > 0 else { continue }
+            let t0 = max(0, (-qb - disc.squareRoot()) / qa)
+            let t1 = min(1, (-qb + disc.squareRoot()) / qa)
+            guard t0 < t1 else { continue }
+            if t0 > 0 || current.isEmpty {
+                if current.count > 1 { runs.append(current) }
+                current = [a + d * t0]
+            }
+            current.append(a + d * t1)
+            if t1 < 1 {
+                runs.append(current)
+                current = []
+            }
+        }
+        if current.count > 1 { runs.append(current) }
+        return runs
+    }
 }

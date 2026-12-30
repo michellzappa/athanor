@@ -21,12 +21,19 @@ final class SettingsStore {
 
     private enum Key {
         static let figures = "enabledFigures"
+        static let offered = "offeredFigures"
         static let pace = "pace"
         static let lineWeight = "lineWeight"
         static let glow = "glow"
         static let showConstruction = "showConstruction"
         static let tint = "tint"
     }
+
+    /// What the catalog held before saves recorded it.
+    private static let firstFigures = [
+        "flower-of-life", "metatrons-cube", "vesica", "star-polygon",
+        "yantra", "tree-of-life", "golden-rectangle", "phyllotaxis",
+    ]
 
     private let defaults: UserDefaults
 
@@ -50,14 +57,20 @@ final class SettingsStore {
     }
 
     /// Filtered against the catalog, so an id left over from an older build can
-    /// never empty the rotation.
+    /// never empty the rotation. Someone who had every figure on when they last
+    /// saved gets the ones added since; a narrower choice stays as it was.
     var enabledFigureIDs: Set<String> {
         get {
             let stored = Set(defaults.stringArray(forKey: Key.figures) ?? [])
+            let offered = defaults.stringArray(forKey: Key.offered) ?? Self.firstFigures
+            if stored.isSuperset(of: offered) { return FigureCatalog.allIDs }
             let known = stored.intersection(FigureCatalog.allIDs)
             return known.isEmpty ? FigureCatalog.allIDs : known
         }
-        set { defaults.set(Array(newValue).sorted(), forKey: Key.figures) }
+        set {
+            defaults.set(Array(newValue).sorted(), forKey: Key.figures)
+            defaults.set(FigureCatalog.allIDs.sorted(), forKey: Key.offered)
+        }
     }
 
     /// 0.5 draws at half speed, 2.0 at double.
