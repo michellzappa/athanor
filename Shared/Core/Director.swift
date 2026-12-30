@@ -4,6 +4,25 @@ import Foundation
 /// Runs one scene at a time: construct, hold, dissolve, then pick the next
 /// figure. Owns the renderer and the timeline; a host just hands it a context.
 final class Director {
+    /// How a host wants time to pass.
+    struct Tempo {
+        /// Seconds at pace 1; drawing time is also scaled by the figure's pacing.
+        var construct: TimeInterval
+        var hold: TimeInterval
+        var dissolve: TimeInterval
+        /// Turn, breathe and swell once the figure is complete.
+        var drifts = true
+        /// Show the compass and straightedge while they work.
+        var showsTools = false
+
+        static let standard = Tempo(construct: 42, hold: 9, dissolve: 4)
+        /// For thumbnails and previews.
+        static let preview = Tempo(construct: 14, hold: 3, dissolve: 1.5)
+        /// For a screen you live with: seven minutes to draw, three to rest.
+        static let slow = Tempo(construct: 420, hold: 180, dissolve: 20,
+                                drifts: false, showsTools: true)
+    }
+
     private enum Phase { case constructing, holding, dissolving }
 
     private struct Item {
@@ -14,6 +33,7 @@ final class Director {
 
     private let renderer = InkRenderer()
     private let compact: Bool
+    private let tempo: Tempo
     private let settingsProvider: () -> RenderSettings
     private var rng: SeededRandom
 
@@ -41,9 +61,11 @@ final class Director {
 
     /// `compact` is for thumbnails and previews: tighter inset, quicker cycle.
     init(compact: Bool = false,
+         tempo: Tempo? = nil,
          seed: UInt64 = UInt64.random(in: 1...UInt64.max),
          settings: @escaping () -> RenderSettings = { .default }) {
         self.compact = compact
+        self.tempo = tempo ?? (compact ? .preview : .standard)
         self.settingsProvider = settings
         rng = SeededRandom(seed: seed)
     }
@@ -82,15 +104,14 @@ final class Director {
         if !settings.showConstruction {
             drawing.strokes.removeAll { $0.role == .construction }
         }
-        rotationRate = drawing.rotationRate
+        rotationRate = tempo.drifts ? drawing.rotationRate : 0
 
         buildTimeline(drawing)
 
         let pace = max(0.2, settings.pace)
-        let base: TimeInterval = compact ? 14 : 42
-        constructDuration = base * TimeInterval(drawing.pacing) / TimeInterval(pace)
-        holdDuration = (compact ? 3 : 9) / TimeInterval(pace)
-        dissolveDuration = (compact ? 1.5 : 4) / TimeInterval(pace)
+        constructDuration = tempo.construct * TimeInterval(drawing.pacing) / TimeInterval(pace)
+        holdDuration = tempo.hold / TimeInterval(pace)
+        dissolveDuration = tempo.dissolve / TimeInterval(pace)
 
         renderer.clearCanvas()
         phase = .constructing
@@ -155,7 +176,7 @@ final class Director {
             driftTime += dt
             let t = easeInOut(CGFloat(elapsed / dissolveDuration))
             alpha = 1 - t
-            extraScale = 1 + 0.06 * t
+            if tempo.drifts { extraScale = 1 + 0.06 * t }
             if elapsed >= dissolveDuration {
                 startScene(at: time)
                 return draw(in: ctx, bounds: bounds, time: time)
@@ -179,7 +200,7 @@ final class Director {
 
         // Slow drift, eased in so the figure settles rather than lurches.
         let angle = rotationRate * driftTime * smoothstep(driftTime / 3)
-        let breath = 1 + 0.004 * sin(driftTime * 0.32)
+        let breath = tempo.drifts ? 1 + 0.004 * sin(driftTime * 0.32) : 1
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
 
         ctx.saveGState()
@@ -194,6 +215,19 @@ final class Director {
             ctx.setBlendMode(.plusLighter)
             ctx.draw(image, in: CGRect(origin: .zero, size: renderer.size))
             ctx.restoreGState()
+        }
+
+        if tempo.showsTools, phase == .constructing {
+            let live = items.filter {
+                !$0.committed && $0.stroke.role != .mark && pos > $0.start
+            }
+            // Many hands at once would fill the figure with spokes, so they dim.
+            let toolAlpha = 0.34 / sqrt(CGFloat(max(1, live.count)))
+            for item in live {
+                let advance = (pos - item.start) * item.stroke.role.drawSpeed
+                renderer.drawTool(item.stroke, fraction: advance / max(item.stroke.length, 0.0001),
+                                  in: ctx, palette: palette, weight: settings.lineWeight, alpha: toolAlpha)
+            }
         }
 
         for item in items where !item.committed {

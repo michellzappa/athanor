@@ -45,6 +45,14 @@ The same `Shared/` directory is compiled into all three targets. That is
 deliberate: no module boundary means no `public` annotations to maintain on a
 codebase this size.
 
+## Tempo
+
+`Director.Tempo` holds the timings and says whether a figure drifts and whether
+its tools show. The saver uses `.standard`, its preview `.preview`, the Apple TV
+`.slow`. The compass leg needs `Stroke.pivot`, which `arc` and `circle` set; the
+straightedge comes from any edge longer than 0.12. An arc passed to `add` as raw
+points gets no compass unless you pass `pivot:`.
+
 ## Adding a figure
 
 1. Write `Shared/Figures/YourFigure.swift` exposing a `static let kind:

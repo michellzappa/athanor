@@ -37,10 +37,10 @@ enum FlowerOfLife {
                                                    from: start, to: start + sweep)
                 if trimmed {
                     for run in Geo.clip(pts, toRadius: boundary) {
-                        b.add(run, .primary, tone: tone)
+                        b.add(run, .primary, tone: tone, pivot: item.point)
                     }
                 } else {
-                    b.add(pts, .primary, tone: tone)
+                    b.add(pts, .primary, tone: tone, pivot: item.point)
                 }
                 // The first ring earns its own beat each; outer rings bloom at once.
                 if ring == 1 { b.advance() }

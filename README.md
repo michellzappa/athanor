@@ -55,8 +55,13 @@ weight, glow, whether the construction lines show, and which ink.
 
 `AthanorTV` is an app you launch and leave running. Apple gives third parties no
 way into the system screen saver on tvOS, so this is the closest thing. Select
-or play/pause on the remote skips to the next figure. Getting it onto the box
-needs a paid developer account.
+or play/pause on the remote skips to the next figure.
+
+It is the slow one. A figure takes about seven minutes to draw and rests for three.
+You see the compass and the straightedge at work: a faint leg from the pivot to
+the pen, or a line running out to the edges of the screen.
+
+Getting it onto the box needs a paid developer account.
 
 ## iPhone
 
