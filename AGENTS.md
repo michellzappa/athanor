@@ -53,6 +53,9 @@ its tools show. The saver uses `.standard`, its preview `.preview`, the Apple TV
 straightedge comes from any edge longer than 0.12. An arc passed to `add` as raw
 points gets no compass unless you pass `pivot:`.
 
+`shine` below 1 calms the ink for a large screen: less glow, softer bright inks,
+and dots that are thinner and dimmer than the lines. Only `.slow` uses it.
+
 ## Adding a figure
 
 1. Write `Shared/Figures/YourFigure.swift` exposing a `static let kind:
