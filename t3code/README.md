@@ -8,30 +8,38 @@ minutes.
 
 ## Install
 
-Paste this into a terminal:
+[Download the shades](https://github.com/michellzappa/athanor/releases/download/t3code-2/athanor-t3code.zip)
+and unzip them. In T3 Code, open Settings, Appearance, Create theme, and import
+all the files at once. They become a single Athanor card with a dot for each
+shade: Violet, Cobalt, Verdigris and Cinnabar. Each has a light and a dark mode,
+and the symbol takes the shade's colour.
+
+If you only want Violet, paste this into a terminal and pick Athanor under
+Settings, Appearance:
 
 ```bash
-mkdir -p ~/.t3/userdata/themes && curl -sL https://github.com/michellzappa/athanor/releases/download/t3code-1/athanor-t3code.zip -o /tmp/athanor-t3code.zip && unzip -o /tmp/athanor-t3code.zip -d ~/.t3/userdata/themes
+mkdir -p ~/.t3/userdata/themes && curl -fsSL https://github.com/michellzappa/athanor/releases/download/t3code-2/athanor.json -o ~/.t3/userdata/themes/athanor.json
 ```
-
-Then pick Athanor in T3 Code under Settings, Appearance. Or
-[download the zip](https://github.com/michellzappa/athanor/releases/download/t3code-1/athanor-t3code.zip)
-and put its two files in `~/.t3/userdata/themes`.
 
 It works in the desktop and web apps, not on mobile. The theme finds the logo by
 its label, "T3 Code home", so a T3 Code update can break it. With reduce motion
-turned on you get a still seed of life. Each theme also colours the focus rings,
-because a T3 Code theme has to set at least one colour.
+turned on you get a still seed of life.
 
-## Other colours
+## Older colours
 
-The folder also has the theme in each of the app's inks, and `collection/` has
-files you can import as one card with a dot per colour. An imported theme cannot
-have an image beside it, so there each colour animates a single figure.
+The folder also has the theme in the app's own inks, dark only. Those need the
+`.png` beside the `.json` in `~/.t3/userdata/themes`. The files in `collection/`
+import as one card like the shades do, but each colour animates a single figure.
 
-## Change the figures
+## Change it
 
-Edit `build.py` and run `python3 build.py`. It needs nothing beyond Python. Add
-a line to `INKS` for a new colour.
-The download is a GitHub release. After a change to `athanor.json` or
-`athanor.png`, publish a new one and update the links above.
+Edit `build.py` and run `python3 build.py`. It needs nothing beyond Python. The
+colours of the shades are in `palettes.json`; add an entry there for a new one.
+Violet's dark side is T3 Code's own T3 Chat palette, and the other shades turn its
+hues by a fixed angle, so the sidebar, canvas and selected row keep their
+different tints. `lightBrightness` darkens the symbol until it reads on the light
+sidebar.
+
+The download is a GitHub release. After a change to `athanor.json` or `shades/`,
+publish a new one and update the links above and in the Athanor post on
+michellzappa.com.

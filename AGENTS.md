@@ -38,7 +38,8 @@ process keeps the previous bundle mapped and will otherwise serve a stale copy.
 
 - `t3code` — a T3 Code theme. Standalone Python that draws its own figures; it
   shares no code with `Shared/`. Run `python3 t3code/build.py` and commit the
-  `.png` and `.json` with it.
+  `.png` and `.json` with it. The colours of the shades are in
+  `t3code/palettes.json`.
 
 The same `Shared/` directory is compiled into all three targets. That is
 deliberate: no module boundary means no `public` annotations to maintain on a

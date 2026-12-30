@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Athanor theme for T3 Code: athanor.png (animated) and athanor.json.
+"""Draws the Athanor theme for T3 Code: athanor.json, the shades, and the ink themes.
 
 Standard library only. Run it from anywhere; it writes next to itself.
 The glyphs are drawn here, not by the app's geometry core in Shared/.
@@ -9,8 +9,8 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 N=56; K=N/100; HW=3.2*K/2
 DRAW,HOLD,FADE,REST,FPS=56,90,8,6,4
 # One theme for each ink: id, name, line, centre dot, canvas, accent.
-# The first keeps T3 Code's own dark colours. The rest follow Shared/Core/Palette.swift,
-# with the canvas lifted so the tint shows in the sidebar.
+# These are dark only and follow Shared/Core/Palette.swift, with the canvas lifted so
+# the tint shows in the sidebar. The first is in collection/ only: athanor.json is a shade.
 INKS=[
  ('athanor','Athanor','#d9b566','#fff2cf',None,None),
  ('athanor-bone','Athanor Bone','#eee9de','#fffcf4','#141416','#eee9de'),
@@ -82,6 +82,14 @@ def golden():
     return boxes+[spiral]
 GLYPHS=[(seed(),True),(vesica(),False),(heptagram(),True),(tree(),False),(metatron(),True),(torus(),True),
         (yantra(),True),(triquetra(),True),(icosahedron(),False),(phyllotaxis(),False),(stone(),False),(golden(),False)]
+def ordered(rng):
+    """Three shuffled rounds of the figures, never the same figure twice in a row."""
+    order=[]; n=len(GLYPHS)
+    while len(order)<3*n:
+        r=rng.sample(range(n),n)
+        if order and r[0]==order[-1] or len(order)==2*n and r[-1]==order[0]: continue
+        order+=r
+    return order
 def seg(buf,a,b,col,hw):
     ax,ay,bx,by=a[0]*K,a[1]*K,b[0]*K,b[1]*K
     dx,dy=bx-ax,by-ay; L=dx*dx+dy*dy; box=[N,N,0,0]
@@ -151,22 +159,20 @@ def encode():
         prev=img
     out+=chunk(b'IEND',b'')
     return out,len(merged)
-def style(image,line,shapes):
+def style(image,line,shapes,light='brightness(.68) saturate(1.3)'):
     still="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='"+line+"' stroke-width='3.4'>"+shapes+'</svg>'
     A='a[aria-label="T3 Code home"]'
     return (f'{A}{{width:28px!important;height:28px!important;background:{image} center/contain no-repeat!important}}{A}>span{{visibility:hidden}}'
      f'@media (prefers-reduced-motion:reduce){{{A}{{background-image:url("data:image/svg+xml,{urllib.parse.quote(still)}")!important}}}}'
-     f':root:not(.dark) {A}{{filter:brightness(.68) saturate(1.3)}}')
+     f':root:not(.dark) {A}{{filter:{light}}}')
+STILL=''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in
+    [(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)])
 def build(ident,name,line,dot,canvas,accent):
     global GOLD,WHITE
     GOLD,WHITE=rgb(line),rgb(dot)
     timeline.clear()
     drawn=[list(drawing(*g)) for g in GLYPHS]
-    rng=random.Random(72); order=[]
-    while len(order)<3*len(drawn):
-        r=rng.sample(range(len(drawn)),len(drawn))
-        if order and r[0]==order[-1] or len(order)==2*len(drawn) and r[-1]==order[0]: continue
-        order+=r
+    order=ordered(random.Random(72))
     hold_fade(drawn[order[0]][-1])
     for g in order[1:]:
         for img in drawn[g]: show(img,1,FPS)
@@ -174,14 +180,59 @@ def build(ident,name,line,dot,canvas,accent):
     for img in drawn[order[0]]: show(img,1,FPS)
     out,frames=encode()
     open(os.path.join(HERE,ident+'.png'),'wb').write(out)
-    still=[(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)]
-    css=style('var(--theme-background-image)',line,''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in still))
+    css=style('var(--theme-background-image)',line,STILL)
     th={'version':1,'name':name,'appearance':'dark','colors':{'focus':line},'css':css}
     if canvas: th.update(canvas=canvas,accent=accent)
     with open(os.path.join(HERE,ident+'.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
     print(ident,frames,'frames',len(out),'bytes',sum(n/d for _,n,d in timeline),'s')
 
-for ink in INKS: build(*ink)
+def vector(line,dot):
+    """The whole loop as one animated SVG, small enough to sit in a theme's CSS."""
+    order=ordered(random.Random(72)); period=DRAW+HOLD+FADE+REST; T=len(order)*period; e=.01
+    num=lambda x:('%.6f'%x).rstrip('0').rstrip('.') or '0'
+    length=lambda s:sum(p[2] for p in pieces([s]))
+    def shape(s):   # circle() returns 121 points; two arcs draw the same thing
+        if len(s)!=121: return 'M'+'L'.join(f'{x:.2f} {y:.2f}' for x,y in s)
+        (x,y),(X,Y)=s[0],s[60]; r=math.dist(s[0],((x+X)/2,(y+Y)/2))
+        return f"M{x:.2f} {y:.2f}A{r:.2f} {r:.2f} 0 0 1 {X:.2f} {Y:.2f}A{r:.2f} {r:.2f} 0 0 1 {x:.2f} {y:.2f}"
+    def anim(attr,pts,base):
+        if pts[0][0]>0: pts=[(0,base)]+pts
+        if pts[-1][0]<T: pts=pts+[(T,base)]
+        # The negative begin opens on a finished figure.
+        return (f"<animate attributeName='{attr}' dur='{T}s' begin='-{DRAW}s' repeatCount='indefinite' "
+                f"values='{';'.join(num(v) for _,v in pts)}' keyTimes='{';'.join(num(t/T) for t,_ in pts)}'/>")
+    out=''
+    for g,(strokes,hasdot) in enumerate(GLYPHS):
+        slots=[i*period for i,o in enumerate(order) if o==g]; gone=DRAW+HOLD+FADE
+        show=[p for s in slots for p in ((s+e,0),(s+2*e,1),(s+DRAW+HOLD,1),(s+gone,0))]
+        body=''; total=sum(map(length,strokes)); used=0
+        for k in strokes:
+            a=DRAW*used/total; used+=length(k); b=DRAW*used/total
+            pts=[p for s in slots for p in ((s+a,1.005),(s+b,0),(s+gone+1,0),(s+gone+1+e,1.005))]
+            body+=f"<path pathLength='1' d='{shape(k)}'>{anim('stroke-dashoffset',pts,1.005)}</path>"
+        if hasdot: body+=f"<circle cx='50' cy='50' r='4' fill='{dot}' stroke='none'/>"
+        out+=f"<g opacity='0'>{anim('opacity',show,0)}{body}</g>"
+    out=("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='"+line+
+         "' stroke-width='3.2' stroke-linecap='round' stroke-dasharray='1 1.01'>"+out+'</svg>')
+    return 'url("data:image/svg+xml,'+urllib.parse.quote(out,safe=" ='/:;,.-()@")+'")'
+
+# The shades, each light and dark, with every figure in the CSS, so they need no
+# image file. In shades/ they import as one card with a dot per shade.
+# athanor.json is the violet one, for the themes folder.
+os.makedirs(os.path.join(HERE,'shades'),exist_ok=True)
+with open(os.path.join(HERE,'palettes.json')) as f: PALETTES=json.load(f)
+def write(path,th):
+    assert len(th['css'])<=100000,(path,len(th['css']))
+    with open(os.path.join(HERE,path),'w') as f: json.dump(th,f,indent=2); f.write('\n')
+    print(path,len(th['css']),'characters of CSS')
+for i,(shade,p) in enumerate(PALETTES.items(),1):
+    th={'version':1,'id':'athanor-shade-'+shade,'name':'Athanor '+shade.capitalize(),'appearance':'dark',
+        'collection':{'id':'athanor-shades','label':'Athanor'},'colors':p['dark'],'variants':{'light':p['light']},
+        'css':style(vector(p['line'],p['dot']),p['line'],STILL,f"brightness({p['lightBrightness']}) saturate(1.8)")}
+    write(f'shades/{i}-athanor-{shade}.json',th)
+    if i==1: write('athanor.json',{k:'Athanor' if k=='name' else v for k,v in th.items() if k not in ('id','collection')})
+
+for ink in INKS[1:]: build(*ink)
 
 # The same colours as one collection: a single card in Settings, Appearance with a
 # dot for each. T3 Code only groups themes that you import, and an imported theme
