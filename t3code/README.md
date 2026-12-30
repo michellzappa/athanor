@@ -6,7 +6,7 @@ twelve figures. Each takes about a minute to draw, stays for a minute and a half
 then fades. They run in three shuffled rounds, so the loop repeats after 96
 minutes.
 
-The theme is T3 Code's own T3 Chat palette with a gold mark, dark and light.
+The theme is T3 Code's own T3 Chat palette, dark and light, with the same gold mark in both.
 
 ## Install
 
@@ -25,8 +25,7 @@ turned on you get a still seed of life.
 ## Change it
 
 Edit `build.py` and run `python3 build.py`. It needs nothing beyond Python. The
-colours are in `palette.json`. `lightBrightness` darkens the mark until it reads
-on the light sidebar.
+colours are in `palette.json`.
 
 The download is a GitHub release. After a change to `athanor.json`, publish a new
 one and update the links above and in the Athanor post on michellzappa.com.
