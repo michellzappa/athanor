@@ -1,25 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the Athanor theme for T3 Code: athanor.json, the shades, and the ink themes.
+"""Draws the Athanor theme for T3 Code: athanor.json, dark and light in one file.
 
 Standard library only. Run it from anywhere; it writes next to itself.
 The glyphs are drawn here, not by the app's geometry core in Shared/.
 """
-import base64,json,os,math,zlib,struct,urllib.parse
+import json,math,os,random,urllib.parse
 HERE=os.path.dirname(os.path.abspath(__file__))
-N=56; K=N/100; HW=3.2*K/2
-DRAW,HOLD,FADE,REST,FPS=56,90,8,6,4
-# One theme for each ink: id, name, line, centre dot, canvas, accent.
-# These are dark only and follow Shared/Core/Palette.swift, with the canvas lifted so
-# the tint shows in the sidebar. The first is in collection/ only: athanor.json is a shade.
-INKS=[
- ('athanor','Athanor','#d9b566','#fff2cf',None,None),
- ('athanor-bone','Athanor Bone','#eee9de','#fffcf4','#141416','#eee9de'),
- ('athanor-gold-leaf','Athanor Gold Leaf','#e2be7a','#ffe2a0','#19150f','#e2be7a'),
- ('athanor-verdigris','Athanor Verdigris','#9ed8cd','#d6f5e8','#0e1919','#9ed8cd'),
- ('athanor-indigo','Athanor Indigo','#b2c2f0','#e2e8ff','#12141f','#b2c2f0'),
- ('athanor-ember','Athanor Ember','#e8a884','#ffd6b2','#1c1210','#e8a884'),
-]
-rgb=lambda h:tuple(int(h[i:i+2],16) for i in (1,3,5))
+DRAW,HOLD,FADE,REST=56,90,8,6   # seconds
 def pt(a,r): return (50+r*math.cos(math.radians(a)), 50+r*math.sin(math.radians(a)))
 def circle(c,r,a=-90): return [(c[0]+r*math.cos(math.radians(a+i*3)), c[1]+r*math.sin(math.radians(a+i*3))) for i in range(121)]
 def poly(*p): return list(p)+[p[0]]
@@ -90,76 +77,11 @@ def ordered(rng):
         if order and r[0]==order[-1] or len(order)==2*n and r[-1]==order[0]: continue
         order+=r
     return order
-def seg(buf,a,b,col,hw):
-    ax,ay,bx,by=a[0]*K,a[1]*K,b[0]*K,b[1]*K
-    dx,dy=bx-ax,by-ay; L=dx*dx+dy*dy; box=[N,N,0,0]
-    for py in range(max(0,int(min(ay,by)-hw-1)),min(N,int(max(ay,by)+hw+2))):
-        for px in range(max(0,int(min(ax,bx)-hw-1)),min(N,int(max(ax,bx)+hw+2))):
-            qx,qy=px+.5-ax,py+.5-ay
-            t=max(0,min(1,(qx*dx+qy*dy)/L)) if L else 0
-            v=int(max(0,min(1,hw+.5-math.hypot(qx-t*dx,qy-t*dy)))*255)
-            i=(py*N+px)*4
-            if v>buf[i+3] or (v and col==WHITE):
-                buf[i:i+4]=bytes((*col,max(v,buf[i+3])))
-                box=[min(box[0],px),min(box[1],py),max(box[2],px+1),max(box[3],py+1)]
-    return box
 def pieces(strokes):
     for s in strokes:
         for a,b in zip(s,s[1:]):
             yield a,b,math.dist(a,b)
-def drawing(strokes,dot):
-    frames=DRAW*FPS; ps=list(pieces(strokes)); step=sum(p[2] for p in ps)/frames
-    buf=bytearray(N*N*4)
-    if dot: seg(buf,C,C,WHITE,4*K)
-    i=0; used=0.0
-    for f in range(frames):
-        want=step
-        while i<len(ps) and want>1e-9:
-            a,b,l=ps[i]; t0=used/l if l else 1; take=min(want,l-used); used+=take; want-=take; t1=used/l if l else 1
-            lerp=lambda t:(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)
-            seg(buf,lerp(t0),lerp(t1),GOLD,HW)
-            if used>=l-1e-9: i+=1; used=0.0
-        if dot: seg(buf,C,C,WHITE,4*K)
-        yield bytes(buf)
-def faded(img,m):
-    b=bytearray(img)
-    b[3::4]=bytes(int(v*m) for v in img[3::4])
-    return bytes(b)
-import random
-timeline=[]
-def show(img,num,den=1): timeline.append([img,num,den])
-def hold_fade(img):
-    show(img,HOLD)
-    for k in range(1,FADE*4+1): show(faded(img,1-k/(FADE*4+1)),1,4)
-    show(bytes(N*N*4),REST)
-def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
-def rect(prev,cur):
-    rows=[y for y in range(N) if prev[y*N*4:(y+1)*N*4]!=cur[y*N*4:(y+1)*N*4]]
-    if not rows: return 0,0,1,1
-    x0,x1=N,0
-    for y in rows:
-        for x in range(N):
-            i=(y*N+x)*4
-            if prev[i:i+4]!=cur[i:i+4]: x0=min(x0,x); x1=max(x1,x+1)
-    return x0,rows[0],x1-x0,rows[-1]+1-rows[0]
-def encode():
-    merged=[]
-    for img,n,d in timeline:
-        if merged and merged[-1][0]==img and merged[-1][2]==d: merged[-1][1]+=n
-        else: merged.append([img,n,d])
-    out=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',N,N,8,6,0,0,0))+chunk(b'acTL',struct.pack('>II',len(merged),0))
-    seq=0; prev=None
-    for j,(img,n,d) in enumerate(merged):
-        x,y,w,h=(0,0,N,N) if j==0 else rect(prev,img)
-        raw=b''.join(b'\0'+img[((y+r)*N+x)*4:((y+r)*N+x+w)*4] for r in range(h))
-        out+=chunk(b'fcTL',struct.pack('>IIIIIHHBB',seq,w,h,x,y,n,d,0,0)); seq+=1
-        z=zlib.compress(raw,9)
-        if j==0: out+=chunk(b'IDAT',z)
-        else: out+=chunk(b'fdAT',struct.pack('>I',seq)+z); seq+=1
-        prev=img
-    out+=chunk(b'IEND',b'')
-    return out,len(merged)
-def style(image,line,shapes,light='brightness(.68) saturate(1.3)'):
+def style(image,line,shapes,light):
     still="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='"+line+"' stroke-width='3.4'>"+shapes+'</svg>'
     A='a[aria-label="T3 Code home"]'
     return (f'{A}{{width:28px!important;height:28px!important;background:{image} center/contain no-repeat!important}}{A}>span{{visibility:hidden}}'
@@ -167,25 +89,6 @@ def style(image,line,shapes,light='brightness(.68) saturate(1.3)'):
      f':root:not(.dark) {A}{{filter:{light}}}')
 STILL=''.join(f"<circle cx='{x:.2f}' cy='{y:.2f}' r='{r}'/>" for (x,y),r in
     [(C,23)]+[(pt(a,23),23) for a in range(-90,270,60)]+[(C,46)])
-def build(ident,name,line,dot,canvas,accent):
-    global GOLD,WHITE
-    GOLD,WHITE=rgb(line),rgb(dot)
-    timeline.clear()
-    drawn=[list(drawing(*g)) for g in GLYPHS]
-    order=ordered(random.Random(72))
-    hold_fade(drawn[order[0]][-1])
-    for g in order[1:]:
-        for img in drawn[g]: show(img,1,FPS)
-        hold_fade(drawn[g][-1])
-    for img in drawn[order[0]]: show(img,1,FPS)
-    out,frames=encode()
-    open(os.path.join(HERE,ident+'.png'),'wb').write(out)
-    css=style('var(--theme-background-image)',line,STILL)
-    th={'version':1,'name':name,'appearance':'dark','colors':{'focus':line},'css':css}
-    if canvas: th.update(canvas=canvas,accent=accent)
-    with open(os.path.join(HERE,ident+'.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
-    print(ident,frames,'frames',len(out),'bytes',sum(n/d for _,n,d in timeline),'s')
-
 def vector(line,dot):
     """The whole loop as one animated SVG, small enough to sit in a theme's CSS."""
     order=ordered(random.Random(72)); period=DRAW+HOLD+FADE+REST; T=len(order)*period; e=.01
@@ -216,43 +119,9 @@ def vector(line,dot):
          "' stroke-width='3.2' stroke-linecap='round' stroke-dasharray='1 1.01'>"+out+'</svg>')
     return 'url("data:image/svg+xml,'+urllib.parse.quote(out,safe=" ='/:;,.-()@")+'")'
 
-# The shades, each light and dark, with every figure in the CSS, so they need no
-# image file. In shades/ they import as one card with a dot per shade.
-# athanor.json is the violet one, for the themes folder.
-os.makedirs(os.path.join(HERE,'shades'),exist_ok=True)
-with open(os.path.join(HERE,'palettes.json')) as f: PALETTES=json.load(f)
-def write(path,th):
-    assert len(th['css'])<=100000,(path,len(th['css']))
-    with open(os.path.join(HERE,path),'w') as f: json.dump(th,f,indent=2); f.write('\n')
-    print(path,len(th['css']),'characters of CSS')
-for i,(shade,p) in enumerate(PALETTES.items(),1):
-    th={'version':1,'id':'athanor-shade-'+shade,'name':'Athanor '+shade.capitalize(),'appearance':'dark',
-        'collection':{'id':'athanor-shades','label':'Athanor'},'colors':p['dark'],'variants':{'light':p['light']},
-        'css':style(vector(p['line'],p['dot']),p['line'],STILL,f"brightness({p['lightBrightness']}) saturate(1.8)")}
-    write(f'shades/{i}-athanor-{shade}.json',th)
-    if i==1: write('athanor.json',{k:'Athanor' if k=='name' else v for k,v in th.items() if k not in ('id','collection')})
-
-for ink in INKS[1:]: build(*ink)
-
-# The same colours as one collection: a single card in Settings, Appearance with a
-# dot for each. T3 Code only groups themes that you import, and an imported theme
-# cannot have an image beside it, so the animation sits in the CSS. That holds
-# 100,000 characters, which is room for one figure in each colour.
-FIGURE={'athanor':('Dusk',0),'athanor-bone':('Bone',4),'athanor-gold-leaf':('Gold Leaf',11),
-        'athanor-verdigris':('Verdigris',3),'athanor-indigo':('Indigo',5),'athanor-ember':('Ember',6)}
-os.makedirs(os.path.join(HERE,'collection'),exist_ok=True)
-for ident,_,line,dot,canvas,accent in INKS:
-    label,g=FIGURE[ident]; GOLD,WHITE=rgb(line),rgb(dot)
-    timeline.clear()
-    for img in drawing(*GLYPHS[g]): show(img,1,FPS)
-    hold_fade(img)
-    out,frames=encode()
-    shapes=''.join("<path d='M"+'L'.join(f'{x:.1f} {y:.1f}' for x,y in stroke)+"'/>" for stroke in GLYPHS[g][0])
-    css=style('url("data:image/png;base64,'+base64.b64encode(out).decode()+'")',line,shapes)
-    assert len(css)<=100000,(ident,len(css))
-    slug='athanor-set-'+label.lower().replace(' ','-')
-    th={'version':1,'id':slug,'name':'Athanor '+label,'appearance':'dark','collection':{'id':'athanor','label':'Athanor'},
-        'colors':{'focus':line},'css':css}
-    if canvas: th.update(canvas=canvas,accent=accent)
-    with open(os.path.join(HERE,'collection',slug+'.json'),'w') as f: json.dump(th,f,indent=2); f.write('\n')
-    print(slug,len(css),'characters of CSS')
+with open(os.path.join(HERE,'palette.json')) as f: P=json.load(f)
+css=style(vector(P['line'],P['dot']),P['line'],STILL,f"brightness({P['lightBrightness']}) saturate(1.8)")
+assert len(css)<=100000,len(css)   # T3 Code's limit
+theme={'version':1,'name':'Athanor','appearance':'dark','colors':P['dark'],'variants':{'light':P['light']},'css':css}
+with open(os.path.join(HERE,'athanor.json'),'w') as f: json.dump(theme,f,indent=2); f.write('\n')
+print('athanor.json',len(css),'characters of CSS')
