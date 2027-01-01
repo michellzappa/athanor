@@ -20,7 +20,7 @@ final class Director {
         /// most of all, the dots, which glare on a large screen.
         var shine: CGFloat = 1
 
-        static let standard = Tempo(construct: 42, hold: 9, dissolve: 4)
+        static let standard = Tempo(construct: 42, hold: 30, dissolve: 4)
         /// For thumbnails and previews.
         static let preview = Tempo(construct: 14, hold: 3, dissolve: 1.5)
         /// For a screen you live with: seven minutes to draw, three to rest.
@@ -58,7 +58,7 @@ final class Director {
     private var needsScene = true
 
     private var constructDuration: TimeInterval = 40
-    private var holdDuration: TimeInterval = 9
+    private var holdDuration: TimeInterval = 30
     private var dissolveDuration: TimeInterval = 4
 
     private var ground: (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
