@@ -16,6 +16,7 @@ struct AthanorTVApp: App {
 /// remote abandons the current figure and starts the next one.
 struct TVRootView: View {
     @State private var host = FigureHost()
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         FigureSurface(host: host)
@@ -28,13 +29,29 @@ struct TVRootView: View {
             // this app exists to avoid.
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+            .onChange(of: phase, initial: true) { _, phase in
+                switch phase {
+                case .active: host.announcer.start()
+                case .background: host.announcer.stop()
+                default: break
+                }
+            }
     }
 }
 
 final class FigureHost {
-    fileprivate let view = AnimatedFigureView(
-        director: Director(tempo: .slow, sky: .here, settings: { SettingsStore.shared.snapshot })
-    )
+    fileprivate let view: AnimatedFigureView
+    let announcer: Announcer
+
+    init() {
+        let director = Director(tempo: .slow, sky: .here, settings: { SettingsStore.shared.snapshot })
+        let announcer = Announcer {
+            director.current(at: CACurrentMediaTime()).map { ShowingUpdate(showing: $0.showing, elapsed: $0.elapsed) }
+        }
+        director.onShowing = { [weak announcer] _ in announcer?.announce() }
+        view = AnimatedFigureView(director: director)
+        self.announcer = announcer
+    }
 
     func skip() { view.skip() }
 }

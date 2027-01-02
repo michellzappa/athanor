@@ -12,6 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Mirror package
+        run: swift build
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

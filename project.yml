@@ -67,6 +67,8 @@ targets:
         CFBundleDisplayName: Athanor
         UIRequiredDeviceCapabilities: [arm64]
         UIUserInterfaceStyle: Dark
+        NSBonjourServices: [_athanor._tcp]
+        NSLocalNetworkUsageDescription: Lets your other devices show the figure on this TV.
 
   AthanorWidget:
     type: app-extension

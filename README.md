@@ -72,6 +72,11 @@ behind the drawing, or a slow drift of colours. The sun's height sets how bright
 it is, so winter afternoons go amber early. The app works out where you are from
 the time zone and never asks for your location.
 
+While it is open, the Apple TV app tells your home network which figure it is
+drawing, so another app can draw the same one. It sends the figure, the colours
+and the city of your time zone, and accepts nothing back. The `AthanorMirror`
+package in this repo finds the TV and draws along.
+
 Getting it onto the box needs a paid developer account.
 
 ## iPhone

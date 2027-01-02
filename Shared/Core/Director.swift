@@ -40,7 +40,7 @@ final class Director {
     private let compact: Bool
     private let tempo: Tempo
     /// Follows the daylight when set; nil keeps every scene on its night ground.
-    private let sky: Sky?
+    private var sky: Sky?
     private let settingsProvider: () -> RenderSettings
     private var rng: SeededRandom
 
@@ -71,15 +71,24 @@ final class Director {
     /// Title of the figure currently on screen, for hosts that want to show it.
     private(set) var currentTitle: String = ""
 
+    /// Called at the start of each figure chosen here. Only with a sky.
+    var onShowing: ((Showing) -> Void)?
+    private var showing: Showing?
+    private var sceneStart: TimeInterval = 0
+    /// Draws only what `mirror` hands over, and never picks a figure itself.
+    private let mirrors: Bool
+
     /// `compact` is for thumbnails and previews: tighter inset, quicker cycle.
     init(compact: Bool = false,
          tempo: Tempo? = nil,
          sky: Sky? = nil,
+         mirrors: Bool = false,
          seed: UInt64 = UInt64.random(in: 1...UInt64.max),
          settings: @escaping () -> RenderSettings = { .default }) {
         self.compact = compact
         self.tempo = tempo ?? (compact ? .preview : .standard)
         self.sky = sky
+        self.mirrors = mirrors
         self.settingsProvider = settings
         rng = SeededRandom(seed: seed)
     }
@@ -101,6 +110,32 @@ final class Director {
         needsScene = true
     }
 
+    /// The figure on screen and its age, on the same clock as `draw`.
+    func current(at time: TimeInterval) -> (showing: Showing, elapsed: TimeInterval)? {
+        guard !needsScene, let showing else { return nil }
+        return (showing, time - sceneStart)
+    }
+
+    /// Joins a figure that another screen began at `start`, on the clock of `draw`.
+    func mirror(_ showing: Showing, startedAt start: TimeInterval) {
+        if showing == self.showing, abs(start - sceneStart) < 1 { return }
+        guard let kind = FigureCatalog.kind(id: showing.figure),
+              let ink = Palette.named(showing.palette) else { return }
+        settings = .default
+        settings.pace = CGFloat(showing.pace)
+        settings.lineWeight = CGFloat(showing.lineWeight)
+        settings.glow = CGFloat(showing.glow)
+        settings.showConstruction = showing.showConstruction
+        sky = Sky(latitude: showing.latitude, longitude: showing.longitude)
+        backdrop = showing.backdrop
+        self.showing = showing
+        begin(kind, seed: showing.seed, ink: ink, at: start)
+        palette = (showing.onPaper ? ink.daylit : ink).calmed(to: tempo.shine)
+    }
+
+    /// Something on screen changes from frame to frame.
+    var isMoving: Bool { phase != .holding }
+
     // MARK: - Scene lifecycle
 
     private func startScene(at time: TimeInterval) {
@@ -111,7 +146,6 @@ final class Director {
         }
         let kind = rng.pick(pool)
         lastFigureID = kind.id
-        currentTitle = kind.title
 
         var ink = settings.palette(using: &rng)
         if sky != nil {
@@ -119,7 +153,32 @@ final class Director {
             for _ in 0..<8 where ink.id == palette.id { ink = settings.palette(using: &rng) }
             backdrop = rng.pick(Backdrop.allCases.filter { $0 != backdrop })
         }
+        let seed = rng.next()
+        begin(kind, seed: seed, ink: ink, at: time)
+
+        // Bright or dark ink is settled once, for the light halfway through the
+        // figure's life. Changing it mid-figure would pass through invisible.
+        let middle = (constructDuration + holdDuration) / 2
+        let paper = sky.map { $0.ground(for: ink, at: Date(timeIntervalSinceNow: middle)).luminance > 0.2 } ?? false
+        palette = (paper ? ink.daylit : ink).calmed(to: tempo.shine)
+
+        if let sky {
+            let showing = Showing(title: kind.title, figure: kind.id, seed: seed, palette: ink.id,
+                                  onPaper: paper, backdrop: backdrop,
+                                  latitude: sky.latitude, longitude: sky.longitude,
+                                  pace: Double(settings.pace), lineWeight: Double(settings.lineWeight),
+                                  glow: Double(settings.glow), showConstruction: settings.showConstruction)
+            self.showing = showing
+            onShowing?(showing)
+        }
+    }
+
+    /// Lays out a figure. All that is random in it comes from `seed` alone, so a
+    /// mirror can build the same one.
+    private func begin(_ kind: FigureKind, seed: UInt64, ink: Palette, at time: TimeInterval) {
         scene += 1
+        currentTitle = kind.title
+        var rng = SeededRandom(seed: seed)
         var drawing = kind.build(&rng)
         if !settings.showConstruction {
             drawing.strokes.removeAll { $0.role == .construction }
@@ -134,15 +193,10 @@ final class Director {
         holdDuration = tempo.hold / TimeInterval(pace)
         dissolveDuration = tempo.dissolve / TimeInterval(pace)
 
-        // Bright or dark ink is settled once, for the light halfway through the
-        // figure's life. Changing it mid-figure would pass through invisible.
-        let middle = (constructDuration + holdDuration) / 2
-        let paper = sky.map { $0.ground(for: ink, at: Date(timeIntervalSinceNow: middle)).luminance > 0.2 }
-        palette = (paper == true ? ink.daylit : ink).calmed(to: tempo.shine)
-
         renderer.clearCanvas()
         phase = .constructing
         phaseStart = time
+        sceneStart = time
         driftTime = 0
         needsScene = false
     }
@@ -178,9 +232,14 @@ final class Director {
 
     func draw(in ctx: CGContext, bounds: CGRect, time: TimeInterval) {
         // After a long sleep the light can be wrong for the ink; start afresh.
-        if let light = sky?.ground(for: palette, at: Date()).luminance,
+        if !mirrors, let light = sky?.ground(for: palette, at: Date()).luminance,
            palette.onPaper ? light < 0.06 : light > 0.5 { needsScene = true }
-        if needsScene { startScene(at: time) }
+        if needsScene {
+            guard !mirrors else { return }
+            startScene(at: time)
+        }
+        // A mirror can join late, so it may have to skip whole phases.
+        if mirrors { catchUp(to: time) }
         let dt = lastFrame == 0 ? 0 : min(CGFloat(time - lastFrame), 0.25)
         lastFrame = time
 
@@ -208,6 +267,8 @@ final class Director {
             alpha = 1 - t
             if tempo.drifts { extraScale = 1 + 0.06 * t }
             if elapsed >= dissolveDuration {
+                // A mirror waits on the bare ground for the next showing.
+                guard !mirrors else { break }
                 startScene(at: time)
                 return draw(in: ctx, bounds: bounds, time: time)
             }
@@ -268,6 +329,17 @@ final class Director {
                               palette: palette, weight: lineWeight, glow: glow)
         }
         ctx.restoreGState()
+    }
+
+    private func catchUp(to time: TimeInterval) {
+        if phase == .constructing, time - phaseStart >= constructDuration {
+            phase = .holding
+            phaseStart += constructDuration
+        }
+        if phase == .holding, time - phaseStart >= holdDuration {
+            phase = .dissolving
+            phaseStart += holdDuration
+        }
     }
 
     /// Palettes carry their own near-black ground; fade between them so a scene

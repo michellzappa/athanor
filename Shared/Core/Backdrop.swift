@@ -3,7 +3,7 @@ import Foundation
 
 /// The ways the daylight can fall across the ground behind a figure. Each is built
 /// around the sky's one ground colour, so the figure's ink suits all of them.
-enum Backdrop: CaseIterable {
+enum Backdrop: String, CaseIterable, Codable, Sendable {
     /// One colour, edge to edge.
     case flat
     /// Warm light low on the screen, cooler above.
@@ -181,7 +181,7 @@ final class BackdropPainter {
             let light = sky.sun(at: Date())
             queue.async { [weak self] in
                 let field = backdrop.field(palette: palette, altitude: light.altitude,
-                                           evening: light.evening, time: time,
+                                           evening: light.evening, time: Date().timeIntervalSince1970,
                                            aspect: Double(pixels.height / max(1, pixels.width)))
                 let image = Backdrop.image(width: Int(pixels.width), height: Int(pixels.height), field: field)
                 DispatchQueue.main.async { self?.finish(image, scene: scene) }
