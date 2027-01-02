@@ -10,6 +10,11 @@ final class InkRenderer {
     private var canvas: CGContext?
     private var cachedImage: CGImage?
 
+    /// The view's size in device pixels.
+    var pixels: CGSize {
+        CGSize(width: (size.width * backingScale).rounded(), height: (size.height * backingScale).rounded())
+    }
+
     /// Unit space (radius 1) maps to this many points.
     private(set) var unitScale: CGFloat = 1
     private(set) var centre: CGPoint = .zero

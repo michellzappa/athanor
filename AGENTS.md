@@ -65,6 +65,13 @@ is computed per frame, but the ink is not: a figure is baked in either bright in
 light halfway through its life. A mid-figure change would pass through a moment
 where ink and ground match. A new palette needs an entry in `daylit`.
 
+`Backdrop` spreads that one ground colour across the screen. A scene picks a
+backdrop and a palette, never the same as the last. Ink polarity is judged from
+`Sky.ground`, the colour at the figure, so a new backdrop must stay close to it
+around sunset. `BackdropPainter` repaints every five seconds off the main thread
+and frames only blit the result. The grain in `Backdrop.image` stops banding.
+`Palette.day` is the colour a palette's ground takes in daylight.
+
 `TV/ZonePlaces.swift` maps a time zone to its city's coordinates, so there is no
 location prompt. `Scripts/make-zones.py` generates it from the tz database.
 

@@ -30,34 +30,39 @@ struct Sky {
     /// The ground to draw on. Below -12 degrees it is the palette's own night.
     func ground(for palette: Palette, at date: Date) -> CGColor {
         let (altitude, evening) = sun(at: date)
-        let stops = Self.stops
+        return Self.ground(for: palette, altitude: altitude, evening: evening)
+    }
+
+    static func ground(for palette: Palette, altitude: Double, evening: Double) -> CGColor {
         // The bright ink, also when the palette is already daylit.
         let tint = (Palette.named(palette.id) ?? palette).primary
-        guard altitude > Self.night else { return palette.background }
+        guard altitude > night else { return palette.background }
         let next = stops.firstIndex { $0.altitude > altitude } ?? stops.count
         let colour = { (i: Int) -> CGColor in
             guard i >= 0 else { return palette.background }
             let stop = stops[i]
             // A trace of the ink in the ground, so each palette keeps its own day.
-            return Palette.blend(Palette.blend(stop.morning, stop.evening, CGFloat(evening)),
-                                 tint, 0.12)
+            let light = Palette.blend(stop.morning, stop.evening, CGFloat(evening))
+            return Palette.blend(Palette.blend(light, tint, 0.12), palette.day, stop.day)
         }
         guard next < stops.count else { return colour(stops.count - 1) }
-        let low = next == 0 ? Self.night : stops[next - 1].altitude
+        let low = next == 0 ? night : stops[next - 1].altitude
         let t = (altitude - low) / (stops[next].altitude - low)
         return Palette.blend(colour(next - 1), colour(next), CGFloat(t))
     }
 
     private static let night = -12.0
 
-    private static let stops: [(altitude: Double, morning: CGColor, evening: CGColor)] = [
-        (-6, Palette.rgb(28, 27, 48), Palette.rgb(36, 24, 46)),
-        (-2, Palette.rgb(84, 76, 108), Palette.rgb(104, 62, 84)),
-        (1, Palette.rgb(180, 142, 150), Palette.rgb(190, 122, 94)),
-        (6, Palette.rgb(226, 198, 182), Palette.rgb(228, 184, 134)),
-        (15, Palette.rgb(232, 219, 198), Palette.rgb(234, 212, 178)),
-        (35, Palette.rgb(236, 230, 215), Palette.rgb(236, 228, 210)),
-        (60, Palette.rgb(240, 236, 226), Palette.rgb(240, 236, 226)),
+    /// `day` is how far the ground goes to the palette's own day colour: variety in
+    /// daylight, one family of dark at night.
+    private static let stops: [(altitude: Double, morning: CGColor, evening: CGColor, day: CGFloat)] = [
+        (-6, Palette.rgb(28, 27, 48), Palette.rgb(36, 24, 46), 0),
+        (-2, Palette.rgb(84, 76, 108), Palette.rgb(104, 62, 84), 0.12),
+        (1, Palette.rgb(180, 142, 150), Palette.rgb(190, 122, 94), 0.45),
+        (6, Palette.rgb(226, 198, 182), Palette.rgb(228, 184, 134), 0.72),
+        (15, Palette.rgb(232, 219, 198), Palette.rgb(234, 212, 178), 0.8),
+        (35, Palette.rgb(236, 230, 215), Palette.rgb(236, 228, 210), 0.78),
+        (60, Palette.rgb(240, 236, 226), Palette.rgb(240, 236, 226), 0.72),
     ]
 }
 

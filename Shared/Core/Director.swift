@@ -63,6 +63,9 @@ final class Director {
     private var holdDuration: TimeInterval = 30
     private var dissolveDuration: TimeInterval = 4
 
+    private var backdrop: Backdrop = .flat
+    private var scene = 0
+    private let backdropPainter = BackdropPainter()
     private var ground: (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
 
     /// Title of the figure currently on screen, for hosts that want to show it.
@@ -110,7 +113,13 @@ final class Director {
         lastFigureID = kind.id
         currentTitle = kind.title
 
-        let ink = settings.palette(using: &rng)
+        var ink = settings.palette(using: &rng)
+        if sky != nil {
+            // Neither the colour nor the backdrop comes up twice running.
+            for _ in 0..<8 where ink.id == palette.id { ink = settings.palette(using: &rng) }
+            backdrop = rng.pick(Backdrop.allCases.filter { $0 != backdrop })
+        }
+        scene += 1
         var drawing = kind.build(&rng)
         if !settings.showConstruction {
             drawing.strokes.removeAll { $0.role == .construction }
@@ -264,8 +273,12 @@ final class Director {
     /// Palettes carry their own near-black ground; fade between them so a scene
     /// change never flashes.
     private func drawBackground(in ctx: CGContext, bounds: CGRect, dt: CGFloat) {
-        let colour = sky?.ground(for: palette, at: Date()) ?? palette.background
-        let target = colour.components ?? [0, 0, 0, 1]
+        if let sky {
+            backdropPainter.draw(backdrop, scene: scene, sky: sky, palette: palette, in: ctx,
+                                 bounds: bounds, pixels: renderer.pixels, time: lastFrame)
+            return
+        }
+        let target = palette.background.components ?? [0, 0, 0, 1]
         let k = min(1, dt * 0.9)
         ground.0 = lerp(ground.0, target[0], k)
         ground.1 = lerp(ground.1, target.count > 1 ? target[1] : target[0], k)

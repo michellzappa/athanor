@@ -7,9 +7,11 @@ struct Palette {
     let id: String
     let title: String
     let background: CGColor
-    let construction: CGColor
-    let primary: CGColor
-    let accent: CGColor
+    var construction: CGColor
+    var primary: CGColor
+    var accent: CGColor
+    /// The colour this palette's ground takes by day. By night they all go dark.
+    let day: CGColor
     /// Dark ink for a bright ground: strokes stain the page instead of lighting it.
     var onPaper = false
 
@@ -22,35 +24,40 @@ struct Palette {
         background: rgb(6, 6, 8),
         construction: rgb(96, 98, 108),
         primary: rgb(238, 233, 222),
-        accent: rgb(255, 252, 244))
+        accent: rgb(255, 252, 244),
+        day: rgb(212, 190, 236))
 
     static let gold = Palette(
         id: "gold", title: "Gold Leaf",
         background: rgb(9, 7, 5),
         construction: rgb(104, 84, 52),
         primary: rgb(226, 190, 122),
-        accent: rgb(255, 226, 160))
+        accent: rgb(255, 226, 160),
+        day: rgb(246, 196, 154))
 
     static let verdigris = Palette(
         id: "verdigris", title: "Verdigris",
         background: rgb(4, 9, 9),
         construction: rgb(58, 96, 94),
         primary: rgb(158, 216, 205),
-        accent: rgb(214, 245, 232))
+        accent: rgb(214, 245, 232),
+        day: rgb(178, 212, 184))
 
     static let indigo = Palette(
         id: "indigo", title: "Indigo",
         background: rgb(5, 6, 12),
         construction: rgb(72, 84, 124),
         primary: rgb(178, 194, 240),
-        accent: rgb(226, 232, 255))
+        accent: rgb(226, 232, 255),
+        day: rgb(168, 202, 236))
 
     static let ember = Palette(
         id: "ember", title: "Ember",
         background: rgb(10, 6, 6),
         construction: rgb(110, 68, 58),
         primary: rgb(232, 168, 132),
-        accent: rgb(255, 214, 178))
+        accent: rgb(255, 214, 178),
+        day: rgb(244, 178, 176))
 
     static let all: [Palette] = [bone, gold, verdigris, indigo, ember]
 
@@ -67,8 +74,10 @@ struct Palette {
         case "ember": inks = (Palette.rgb(184, 134, 118), Palette.rgb(144, 54, 28), Palette.rgb(102, 30, 14))
         default: inks = (Palette.rgb(146, 142, 140), Palette.rgb(58, 52, 56), Palette.rgb(32, 27, 32))
         }
-        return Palette(id: id, title: title, background: background, construction: inks.0,
-                       primary: inks.1, accent: inks.2, onPaper: true)
+        var ink = self
+        (ink.construction, ink.primary, ink.accent) = inks
+        ink.onPaper = true
+        return ink
     }
 
     /// The palette as a continuous ramp rather than three fixed inks. A figure
@@ -89,8 +98,10 @@ struct Palette {
         guard shine < 1, !onPaper else { return self }
         let less = 1 - shine
         let dim = { (c: CGColor) in Palette.blend(c, background, less * 0.5) }
-        return Palette(id: id, title: title, background: background, construction: construction,
-                       primary: dim(primary), accent: dim(Palette.blend(accent, primary, less)))
+        var ink = self
+        ink.primary = dim(primary)
+        ink.accent = dim(Palette.blend(accent, primary, less))
+        return ink
     }
 
     static func blend(_ a: CGColor, _ b: CGColor, _ t: CGFloat) -> CGColor {
