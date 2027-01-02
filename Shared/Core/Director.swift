@@ -39,6 +39,8 @@ final class Director {
     private let renderer = InkRenderer()
     private let compact: Bool
     private let tempo: Tempo
+    /// Follows the daylight when set; nil keeps every scene on its night ground.
+    private let sky: Sky?
     private let settingsProvider: () -> RenderSettings
     private var rng: SeededRandom
 
@@ -69,10 +71,12 @@ final class Director {
     /// `compact` is for thumbnails and previews: tighter inset, quicker cycle.
     init(compact: Bool = false,
          tempo: Tempo? = nil,
+         sky: Sky? = nil,
          seed: UInt64 = UInt64.random(in: 1...UInt64.max),
          settings: @escaping () -> RenderSettings = { .default }) {
         self.compact = compact
         self.tempo = tempo ?? (compact ? .preview : .standard)
+        self.sky = sky
         self.settingsProvider = settings
         rng = SeededRandom(seed: seed)
     }
@@ -106,7 +110,7 @@ final class Director {
         lastFigureID = kind.id
         currentTitle = kind.title
 
-        palette = settings.palette(using: &rng).calmed(to: tempo.shine)
+        let ink = settings.palette(using: &rng)
         var drawing = kind.build(&rng)
         if !settings.showConstruction {
             drawing.strokes.removeAll { $0.role == .construction }
@@ -120,6 +124,12 @@ final class Director {
         constructDuration = tempo.construct * TimeInterval(drawing.pacing) / TimeInterval(pace)
         holdDuration = tempo.hold / TimeInterval(pace)
         dissolveDuration = tempo.dissolve / TimeInterval(pace)
+
+        // Bright or dark ink is settled once, for the light halfway through the
+        // figure's life. Changing it mid-figure would pass through invisible.
+        let middle = (constructDuration + holdDuration) / 2
+        let paper = sky.map { $0.ground(for: ink, at: Date(timeIntervalSinceNow: middle)).luminance > 0.2 }
+        palette = (paper == true ? ink.daylit : ink).calmed(to: tempo.shine)
 
         renderer.clearCanvas()
         phase = .constructing
@@ -158,6 +168,9 @@ final class Director {
     // MARK: - Frame
 
     func draw(in ctx: CGContext, bounds: CGRect, time: TimeInterval) {
+        // After a long sleep the light can be wrong for the ink; start afresh.
+        if let light = sky?.ground(for: palette, at: Date()).luminance,
+           palette.onPaper ? light < 0.06 : light > 0.5 { needsScene = true }
         if needsScene { startScene(at: time) }
         let dt = lastFrame == 0 ? 0 : min(CGFloat(time - lastFrame), 0.25)
         lastFrame = time
@@ -220,7 +233,7 @@ final class Director {
 
         if let image = renderer.canvasImage {
             ctx.saveGState()
-            ctx.setBlendMode(.plusLighter)
+            ctx.setBlendMode(InkRenderer.blend(for: palette))
             ctx.draw(image, in: CGRect(origin: .zero, size: renderer.size))
             ctx.restoreGState()
         }
@@ -251,7 +264,8 @@ final class Director {
     /// Palettes carry their own near-black ground; fade between them so a scene
     /// change never flashes.
     private func drawBackground(in ctx: CGContext, bounds: CGRect, dt: CGFloat) {
-        let target = palette.background.components ?? [0, 0, 0, 1]
+        let colour = sky?.ground(for: palette, at: Date()) ?? palette.background
+        let target = colour.components ?? [0, 0, 0, 1]
         let k = min(1, dt * 0.9)
         ground.0 = lerp(ground.0, target[0], k)
         ground.1 = lerp(ground.1, target.count > 1 ? target[1] : target[0], k)

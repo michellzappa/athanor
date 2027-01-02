@@ -56,6 +56,18 @@ points gets no compass unless you pass `pivot:`.
 `shine` below 1 calms the ink for a large screen: less glow, softer bright inks,
 and dots that are thinner and dimmer than the lines. Only `.slow` uses it.
 
+## Daylight
+
+`Sky` turns the sun's altitude into a ground colour. Only the Apple TV passes one
+to `Director`; without it every scene keeps its palette's night ground. The ground
+is computed per frame, but the ink is not: a figure is baked in either bright ink
+(`plusLighter`) or `Palette.daylit` (`multiply`), settled at scene start from the
+light halfway through its life. A mid-figure change would pass through a moment
+where ink and ground match. A new palette needs an entry in `daylit`.
+
+`TV/ZonePlaces.swift` maps a time zone to its city's coordinates, so there is no
+location prompt. `Scripts/make-zones.py` generates it from the tz database.
+
 ## Adding a figure
 
 1. Write `Shared/Figures/YourFigure.swift` exposing a `static let kind:
