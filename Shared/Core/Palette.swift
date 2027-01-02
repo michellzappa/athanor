@@ -10,6 +10,8 @@ struct Palette {
     let construction: CGColor
     let primary: CGColor
     let accent: CGColor
+    /// Dark ink for a bright ground: strokes stain the page instead of lighting it.
+    var onPaper = false
 
     static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CGColor {
         CGColor(srgbRed: r / 255, green: g / 255, blue: b / 255, alpha: 1)
@@ -54,6 +56,21 @@ struct Palette {
 
     static func named(_ id: String) -> Palette? { all.first { $0.id == id } }
 
+    /// The same ink for daylight: same hue, deep instead of bright. The ramp still
+    /// runs from faint scaffolding to the strongest line.
+    var daylit: Palette {
+        let inks: (CGColor, CGColor, CGColor)
+        switch id {
+        case "gold": inks = (Palette.rgb(176, 142, 88), Palette.rgb(122, 78, 16), Palette.rgb(84, 48, 6))
+        case "verdigris": inks = (Palette.rgb(116, 156, 150), Palette.rgb(18, 92, 84), Palette.rgb(6, 62, 58))
+        case "indigo": inks = (Palette.rgb(134, 142, 180), Palette.rgb(46, 58, 128), Palette.rgb(26, 32, 88))
+        case "ember": inks = (Palette.rgb(184, 134, 118), Palette.rgb(144, 54, 28), Palette.rgb(102, 30, 14))
+        default: inks = (Palette.rgb(146, 142, 140), Palette.rgb(58, 52, 56), Palette.rgb(32, 27, 32))
+        }
+        return Palette(id: id, title: title, background: background, construction: inks.0,
+                       primary: inks.1, accent: inks.2, onPaper: true)
+    }
+
     /// The palette as a continuous ramp rather than three fixed inks. A figure
     /// grades families of strokes along it — dimmest scaffolding at 0, the
     /// brightest structural lines at 1 — and the hue shifts with the tone
@@ -68,7 +85,8 @@ struct Palette {
     /// Pulls the accent back towards the primary ink and both towards the
     /// ground. The faint construction ink stays as it is.
     func calmed(to shine: CGFloat) -> Palette {
-        guard shine < 1 else { return self }
+        // Dark ink does not glare.
+        guard shine < 1, !onPaper else { return self }
         let less = 1 - shine
         let dim = { (c: CGColor) in Palette.blend(c, background, less * 0.5) }
         return Palette(id: id, title: title, background: background, construction: construction,

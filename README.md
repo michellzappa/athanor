@@ -65,6 +65,12 @@ It is the slow one. A figure takes about seven minutes to draw and rests for thr
 You see the compass and the straightedge at work: a faint leg from the pivot to
 the pen, or a line running out to the edges of the screen.
 
+The screen follows the light outside. Nights are bright ink on near-black. Around
+sunrise the ground turns from plum to rose to paper, and the next figure is drawn
+in dark ink. The sun's height sets the colour, so noon in December is more amber
+than noon in June. The app works out where you are from the time zone and never
+asks for your location.
+
 Getting it onto the box needs a paid developer account.
 
 ## iPhone

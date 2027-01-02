@@ -86,9 +86,13 @@ final class InkRenderer {
                colour: palette.ink(tone: stroke.tone),
                width: width(for: stroke, weight: weight),
                glow: stroke.glow * glow,
-               alpha: stroke.alpha)
+               alpha: stroke.alpha,
+               blend: Self.blend(for: palette))
         cachedImage = nil
     }
+
+    /// Light adds on a dark ground; ink darkens a bright one.
+    static func blend(for palette: Palette) -> CGBlendMode { palette.onPaper ? .multiply : .plusLighter }
 
     /// Draws a partially complete stroke live, with a bright point at the tip so
     /// the eye follows the compass.
@@ -98,11 +102,12 @@ final class InkRenderer {
         guard pts.count > 1 else { return }
         let w = width(for: stroke, weight: weight)
         render(pts, in: ctx, colour: palette.ink(tone: stroke.tone),
-               width: w, glow: stroke.glow * glow, alpha: stroke.alpha)
+               width: w, glow: stroke.glow * glow, alpha: stroke.alpha,
+               blend: Self.blend(for: palette))
         guard stroke.role != .mark, let tip = pts.last else { return }
         let p = map(tip)
         ctx.saveGState()
-        ctx.setBlendMode(.plusLighter)
+        ctx.setBlendMode(Self.blend(for: palette))
         ctx.setFillColor(palette.accent.copy(alpha: 0.5 * min(1, glow)) ?? palette.accent)
         ctx.fillEllipse(in: CGRect(x: p.x - w * 2.4, y: p.y - w * 2.4, width: w * 4.8, height: w * 4.8))
         ctx.setFillColor(palette.accent.copy(alpha: 0.95) ?? palette.accent)
@@ -124,7 +129,7 @@ final class InkRenderer {
         let w = baseWidth * 0.6 * weight
 
         ctx.saveGState()
-        ctx.setBlendMode(.plusLighter)
+        ctx.setBlendMode(Self.blend(for: palette))
         ctx.setLineCap(.round)
         ctx.setLineWidth(w)
         ctx.setStrokeColor(palette.primary.copy(alpha: a) ?? palette.primary)
@@ -151,9 +156,9 @@ final class InkRenderer {
     }
 
     /// Every visible stroke goes through here: a wide dim pass, a mid pass, then
-    /// the core line, all additive so crossings bloom where the ink overlaps.
+    /// the core line, all in one blend so crossings bloom where the ink overlaps.
     private func render(_ points: [CGPoint], in ctx: CGContext, colour: CGColor,
-                        width: CGFloat, glow: CGFloat, alpha: CGFloat) {
+                        width: CGFloat, glow: CGFloat, alpha: CGFloat, blend: CGBlendMode) {
         guard points.count > 1 else { return }
         let path = CGMutablePath()
         path.move(to: map(points[0]))
@@ -162,7 +167,7 @@ final class InkRenderer {
         ctx.saveGState()
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
-        ctx.setBlendMode(.plusLighter)
+        ctx.setBlendMode(blend)
         if glow > 0.01 {
             let passes: [(CGFloat, CGFloat)] = [(6.0, 0.045), (2.6, 0.085)]
             for (scale, a) in passes {

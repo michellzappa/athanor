@@ -33,10 +33,27 @@ struct TVRootView: View {
 
 final class FigureHost {
     fileprivate let view = AnimatedFigureView(
-        director: Director(tempo: .slow, settings: { SettingsStore.shared.snapshot })
+        director: Director(tempo: .slow, sky: .here, settings: { SettingsStore.shared.snapshot })
     )
 
     func skip() { view.skip() }
+}
+
+private extension Sky {
+    /// The sky over the time zone's city. Close enough for the light, and it needs
+    /// no location permission.
+    static var here: Sky {
+        let zone = TimeZone.current
+        for row in ZonePlaces.table.split(separator: "\n") {
+            let parts = row.split(separator: " ")
+            if parts.count == 3, parts[0] == zone.identifier,
+               let latitude = Double(parts[1]), let longitude = Double(parts[2]) {
+                return Sky(latitude: latitude, longitude: longitude)
+            }
+        }
+        let standard = Double(zone.secondsFromGMT()) - zone.daylightSavingTimeOffset()
+        return Sky(latitude: 40, longitude: standard / 240)
+    }
 }
 
 private struct FigureSurface: UIViewRepresentable {
