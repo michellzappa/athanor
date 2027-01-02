@@ -75,6 +75,22 @@ and frames only blit the result. The grain in `Backdrop.image` stops banding.
 `TV/ZonePlaces.swift` maps a time zone to its city's coordinates, so there is no
 location prompt. `Scripts/make-zones.py` generates it from the tz database.
 
+## The mirror
+
+While the TV app is in front, `TV/Announcer.swift` offers `_athanor._tcp` on the
+home network and sends a `Showing`, one JSON object to a line, at each new figure
+and every ten seconds. `Mirror/AthanorMirror.swift` finds it, joins at the right
+moment and draws the same figure. `Package.swift` exports that class together with
+`Shared/Core` and `Shared/Figures`. Casa uses it for the virtual TV and pins a
+commit in its `project.yml`.
+
+- All that is random inside a figure must come from the `rng` that `build` gets.
+  Anything else random or chosen has to travel in `Showing`.
+- A change to how figures, ink or backdrops look reaches Casa only when its pin
+  moves. Until then the two screens differ. An unknown figure leaves its screen dark.
+- `Showing` is the wire format. Add fields as optionals, or older viewers go dark.
+- A new top-level folder needs an entry in `exclude` in `Package.swift`.
+
 ## Adding a figure
 
 1. Write `Shared/Figures/YourFigure.swift` exposing a `static let kind:
